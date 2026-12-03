@@ -15,6 +15,7 @@ export interface SecretVault {
   reveal(id: string): StoredEnvelope | null;
   status(id: string): SecretState | null;
   goneReason(id: string): GoneReason | null;
+  close?(): void;
 }
 
 interface VaultEntry {
@@ -141,6 +142,7 @@ export function createFileVault(dbPath: string): SecretVault {
     `UPDATE secrets SET ciphertext = '', iv = '', state = 'burned', gone_at = ?
      WHERE id = ? AND state = 'created' AND expires_at > ?`,
   );
+  let open = true;
 
   function readRow(id: string): FileVaultRow | undefined {
     return getStmt.get(id) as FileVaultRow | undefined;
@@ -206,6 +208,12 @@ export function createFileVault(dbPath: string): SecretVault {
       if (current === "viewable") return "burned";
       return null;
     },
+    close() {
+      if (open) {
+        db.close();
+        open = false;
+      }
+    },
   };
 }
 
@@ -258,7 +266,11 @@ export function getSharedVaultStore(): ActiveVault["store"] {
   return resolveSharedVault().store;
 }
 
-// Test seam: drop the cached shared vault between cases.
+// Test seam: close and drop the cached shared vault between cases.
 export function resetSharedVault(): void {
+  const active = sharedVault;
   sharedVault = null;
+  if (active !== null && !(active instanceof VaultUnavailableError)) {
+    active.vault.close?.();
+  }
 }

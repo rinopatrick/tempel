@@ -8,7 +8,9 @@ the first proxy that receives the client connection.
 ```sh
 export TEMPEL_STAGING_DOMAIN=staging.example.com
 docker compose -f compose.staging.yaml up --build --wait
-node scripts/live-probe.mjs "https://$TEMPEL_STAGING_DOMAIN" --edge
+node scripts/live-probe.mjs "https://$TEMPEL_STAGING_DOMAIN" --edge \
+  --origin "http://$TEMPEL_STAGING_DOMAIN:3000" \
+  --evidence /tmp/tempel-edge-probe.json
 ```
 
 The build fetches npm dependencies and the app's self-hosted fonts. Compose
@@ -19,8 +21,11 @@ and forwards Reveal responses without caching them. The example uses Caddy's
 [automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 
 The edge probe uses a disposable envelope. It requires HTTPS, a healthy File
-Vault, and a disabled seed route. Copy the ID from `PASS POST 201` to check its
-Burn in the staging database.
+Vault, and a disabled seed route. Run it from outside the staging host so the
+forwarding-header and direct-origin checks exercise the public network path.
+The required evidence properties are defined in the
+[deploy verification contract](deploy-verification.md). Copy the ID from
+`PASS POST 201` to check its Burn in the staging database.
 
 ```sh
 probe_id='<id from PASS POST 201>'
