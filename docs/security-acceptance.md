@@ -6,6 +6,8 @@ and [#21](https://github.com/rinopatrick/tempel/issues/21) in the
 It specifies the v1 boundary and launch gate, not changes to the app, schema, or API.
 Use the [glossary](../GLOSSARY.md) for domain terms.
 
+Production readiness for v1 is an evidence bar, not a feature expansion: the launch gate below is green, real edge evidence is archived, the rollback path is documented, and the data-loss posture in [ADR-0002](adr/0002-unopened-secrets-may-be-lost-with-the-vault.md) is accepted.
+
 ## Assets and actors
 
 | Asset | Where it lives |
@@ -44,11 +46,12 @@ Use the [glossary](../GLOSSARY.md) for domain terms.
 
 ## Accepted risks and exclusions
 
-- A database reader can see Ciphertext, IVs, and metadata. Expired envelopes are cleared on access or in bounded batches on Create. Create also purges terminal rows at least seven days after burn or expiry, in bounded batches. Copies of the database and its WAL or backups can retain envelopes after cleanup. Confidentiality still depends on keeping the Fragment Key separate.
+- A database reader can see Ciphertext, IVs, and metadata. Expired envelopes are cleared on access or in bounded batches on Create. Create also purges terminal rows at least seven days after burn or expiry, in bounded batches. Copies of the database and its WAL can retain envelopes after cleanup. v1 does not use vault backups as an availability mechanism; if an operator independently copies the vault, that copy inherits the same retention risk. Confidentiality still depends on keeping the Fragment Key separate.
 - There is no recipient authentication. A leaked link can be redeemed first, and even an ID without the key can consume its envelope. Atomic Burn prevents multiple successful downloads, not unauthorized first use. A dropped response can consume the link without delivering the Secret; a recipient can also keep a copy.
 - Shared NATs share one IP budget and can hit false positives. The per-route constants are tunable; the limiter is not a global DDoS defense. Its in-process counters reset on restart. Distributed rate-limit state is outside v1.
 - Compromised endpoints (including browsers, extensions, or actively modified application code) and exposure of the full link through the sharing channel, clipboard, or browser history (including synced history) are outside the model.
 - If the File Vault cannot initialize in production, health and valid Create and Reveal requests return `503` instead of falling back to memory. Memory mode is still available by explicit override or after a non-production initialization failure; it loses Secrets and Burned/Expired state on restart and is not acceptable for launch. See the [health](../src/app/api/health/route.test.ts) and [persistent HTTP route](../src/app/api/secrets/persistent-route.test.ts) tests.
+- Loss of the host disk or vault volume can lose unopened Ciphertext. That availability loss is accepted for v1 by [ADR-0002](adr/0002-unopened-secrets-may-be-lost-with-the-vault.md); affected senders must create new links. Routine restarts and redeploys are not disasters and must preserve the vault volume.
 - The seed route is for isolated verification only. If enabled on a public instance, it permits unauthorized writes that can destroy existing Secrets without revealing them.
 - Deployment target selection belongs to [ADR-0001](adr/0001-deploy-target-and-release.md); the [visual UI gate](qa/ui-state-gate.md) is separate. Multi-recipient sharing and server key rotation are out of scope; v1 holds no server-side Secret decryption key.
 
@@ -65,5 +68,6 @@ The release candidate also needs the following checks.
   - The over-budget POST returns `429` with `Retry-After`.
   - All probe assertions pass, including health, malformed and unknown IDs, and key rejection. The script exits zero with `LIVE PROBE GREEN`.
 - [ ] The isolated probe reports `200 {"status":"ok","store":"file"}` from health. The wrapper checks the app log for File Vault initialization failure and opens the fresh SQLite file read-only to verify that both the `burned` and `expired` rows were written.
+- [ ] Record the candidate and previous commit SHAs plus the rollback path in the launch record before exposing a new release. The rollback path redeploys the previous commit with the persistent vault volume intact; it must not depend on restoring unopened Secrets from a backup.
 - [ ] Verify the deployment edge before public traffic with the [deploy verification contract](deploy-verification.md). The probe evidence must prove that rotating `X-Forwarded-For` values cannot reset the POST budget, client-supplied `CF-Connecting-IP`, `X-Vercel-Forwarded-For`, and `X-Real-IP` cannot escape the cap, the verified client still receives `429` with `Retry-After`, and the Node origin is not directly reachable from the probing network.
 - [ ] Run `node scripts/live-probe.mjs https://<release-host> --edge --evidence <evidence.json>` against the release configuration with `TEMPEL_PROBE_SEED` unset or `0`. The probe checks TLS, File Vault health, a disabled seed route, and `200` then `410 burned` with `Cache-Control: no-store` on both Reveal responses. Archive the JSON evidence with the launch record. Use the ID printed by the probe to confirm the `burned` row in the release SQLite file. [Staging instructions](staging.md) document the Compose setup and how to check the row.
