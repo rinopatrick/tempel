@@ -29,7 +29,7 @@ describe("POST /api/secrets", () => {
     resetRateLimits();
   });
   it("stores the envelope and returns a server-generated id", async () => {
-    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
     expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = await res.json();
@@ -40,7 +40,7 @@ describe("POST /api/secrets", () => {
       body.id,
       {
         ciphertext: "Y2k",
-        iv: "aXY",
+        iv: "AAAAAAAAAAAAAAAA",
       },
       undefined,
     );
@@ -48,7 +48,7 @@ describe("POST /api/secrets", () => {
 
   it("rejects a key-bearing payload with 400 key-rejected", async () => {
     const res = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", key: "k" }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", key: "k" }),
     );
     expect(res.status).toBe(400);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -58,7 +58,7 @@ describe("POST /api/secrets", () => {
 
   it("rejects a plaintext-bearing payload with 400 key-rejected", async () => {
     const res = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", plaintext: "x" }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", plaintext: "x" }),
     );
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "key-rejected" });
@@ -66,7 +66,7 @@ describe("POST /api/secrets", () => {
   });
 
   it("rejects bad base64 with 400", async () => {
-    const res = await POST(jsonRequest({ ciphertext: "!!!", iv: "aXY" }));
+    const res = await POST(jsonRequest({ ciphertext: "!!!", iv: "AAAAAAAAAAAAAAAA" }));
     expect(res.status).toBe(400);
     expect(storeMock).not.toHaveBeenCalled();
   });
@@ -79,7 +79,7 @@ describe("POST /api/secrets", () => {
 
   it("rejects an out-of-range ttl with 400", async () => {
     const res = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 999999 }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 999999 }),
     );
     expect(res.status).toBe(400);
     expect(storeMock).not.toHaveBeenCalled();
@@ -87,9 +87,9 @@ describe("POST /api/secrets", () => {
 
   it("returns 429 with Retry-After on POST flood without store touch", async () => {
     for (let i = 0; i < 10; i += 1) {
-      await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+      await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
     }
-    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
     expect(res.status).toBe(429);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("Retry-After")).not.toBeNull();
@@ -100,7 +100,7 @@ describe("POST /api/secrets", () => {
   it("accepts an allowlisted ttl and stores the derived expiry", async () => {
     const before = Date.now();
     const res = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 21_600 }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 21_600 }),
     );
     expect(res.status).toBe(201);
     expect(storeMock).toHaveBeenCalledTimes(1);
@@ -108,4 +108,26 @@ describe("POST /api/secrets", () => {
     expect(expiresAt).toBeGreaterThanOrEqual(before + 21_600 * 1000);
     expect(expiresAt).toBeLessThanOrEqual(Date.now() + 21_600 * 1000);
   });
+  it("rejects a non-JSON content type with 415 before parsing", async () => {
+    const res = await POST(new Request("http://localhost/api/secrets", {
+      body: JSON.stringify({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }),
+      headers: { "content-type": "text/plain" },
+      method: "POST",
+    }));
+    expect(res.status).toBe(415);
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an IV that is not exactly 12 bytes", async () => {
+    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+    expect(res.status).toBe(400);
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized ciphertext with 413", async () => {
+    const res = await POST(jsonRequest({ ciphertext: "A".repeat(21_868), iv: "A".repeat(16) }));
+    expect(res.status).toBe(413);
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
 });

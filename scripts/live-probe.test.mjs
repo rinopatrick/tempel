@@ -91,7 +91,7 @@ function createEdgeFetch({
       }
       const body = JSON.parse(init.body);
       if ("key" in body) return jsonResponse(400, { error: "key-rejected" });
-      if (body.ciphertext === "Y2k" && body.iv === "aXY" && !created) {
+      if (body.ciphertext === "Y2k" && body.iv === "AAAAAAAAAAAAAAAA" && !created) {
         created = true;
         return jsonResponse(201, { id: ID });
       }
@@ -105,7 +105,7 @@ function createEdgeFetch({
         revealed = true;
         return jsonResponse(
           200,
-          { ciphertext: "Y2k", iv: "aXY" },
+          { ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" },
           { "cache-control": "no-store" },
         );
       }

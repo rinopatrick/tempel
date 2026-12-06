@@ -21,6 +21,9 @@ export async function createShareLink({
   if (secret.trim().length === 0) {
     throw new Error("Secret tidak boleh kosong.");
   }
+  if (new TextEncoder().encode(secret).length > 16 * 1024) {
+    throw new Error("Secret tidak boleh lebih dari 16 KiB.");
+  }
   const sealed = await encryptSecret(secret);
   const res = await fetch(`${origin}/api/secrets`, {
     body: JSON.stringify({

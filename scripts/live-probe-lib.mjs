@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 const DEFAULT_TARGET = "http://localhost:3111";
 const ID_LEN = 22;
 const POST_RATE_LIMIT = 10;
-const INVALID_ENVELOPE_BODY = JSON.stringify({ ciphertext: "!", iv: "aXY" });
+const INVALID_ENVELOPE_BODY = JSON.stringify({ ciphertext: "!", iv: "AAAAAAAAAAAAAAAA" });
 
 const EXPECTED_CSP = {
   "default-src": "'self'",
@@ -134,8 +134,8 @@ export async function runLiveProbe({
     });
   }
 
-  const body = JSON.stringify({ ciphertext: "Y2k", iv: "aXY" });
-  const keyBody = JSON.stringify({ ciphertext: "Y2k", iv: "aXY", key: "k" });
+  const body = JSON.stringify({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" });
+  const keyBody = JSON.stringify({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", key: "k" });
 
   const results = [];
   function check(name, cond, detail) {
@@ -181,7 +181,7 @@ export async function runLiveProbe({
   const firstJson = await first.json().catch(() => ({}));
   check(
     "reveal 200 envelope",
-    first.status === 200 && firstJson.ciphertext === "Y2k" && firstJson.iv === "aXY",
+    first.status === 200 && firstJson.ciphertext === "Y2k" && firstJson.iv === "AAAAAAAAAAAAAAAA",
     `status=${first.status} body=${JSON.stringify(firstJson)}`,
   );
   const firstCacheControl = first.headers.get("cache-control");

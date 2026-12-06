@@ -53,7 +53,7 @@ const db = new DatabaseSync(process.env.TEMPEL_DB_PATH);
 try {
   db.prepare(
     "INSERT INTO secrets (id, ciphertext, iv, expires_at, state) VALUES (?, ?, ?, ?, 'created')",
-  ).run("e".repeat(22), "Y2k", "aXY", Date.now() - 1_000);
+  ).run("e".repeat(22), "Y2k", "AAAAAAAAAAAAAAAA", Date.now() - 1_000);
 } finally {
   db.close();
 }

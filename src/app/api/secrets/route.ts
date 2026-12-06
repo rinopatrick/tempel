@@ -3,21 +3,22 @@ import { getSharedVault, VaultUnavailableError } from "@/secret/vault";
 import { noStoreJson } from "./no-store-json";
 
 const TTL_ALLOWLIST = [3_600, 21_600, 86_400];
+const MAX_SECRET_PLAINTEXT_BYTES = 16 * 1024;
+const AES_GCM_TAG_BYTES = 16;
+const MAX_CIPHERTEXT_BYTES = MAX_SECRET_PLAINTEXT_BYTES + AES_GCM_TAG_BYTES;
+const MAX_CIPHERTEXT_BASE64URL_CHARS = 21_867;
+const MAX_CREATE_BODY_BYTES = 32 * 1024;
 
-function base64UrlField(value: unknown): boolean {
-  if (typeof value !== "string" || value.length === 0 || value.length > 100_000) {
-    return false;
-  }
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) return false;
+function base64UrlBytes(value: unknown): number | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) return null;
   let base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padding = base64.length % 4;
-  if (padding === 1) return false;
   if (padding > 0) base64 += "=".repeat(4 - padding);
   try {
-    atob(base64);
-    return true;
+    return atob(base64).length;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -42,9 +43,21 @@ export async function POST(request: Request) {
       },
     );
   }
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) {
+    return noStoreJson({ error: "unsupported-media-type" }, { status: 415 });
+  }
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_CREATE_BODY_BYTES) {
+    return noStoreJson({ error: "payload-too-large" }, { status: 413 });
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (new TextEncoder().encode(text).length > MAX_CREATE_BODY_BYTES) {
+      return noStoreJson({ error: "payload-too-large" }, { status: 413 });
+    }
+    body = JSON.parse(text);
   } catch {
     return noStoreJson({ error: "bad-envelope" }, { status: 400 });
   }
@@ -56,7 +69,16 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "key-rejected" }, { status: 400 });
   }
   const { ciphertext, iv, ttlSeconds } = record;
-  if (!base64UrlField(ciphertext) || !base64UrlField(iv)) {
+  const ciphertextBytes = base64UrlBytes(ciphertext);
+  const ivBytes = base64UrlBytes(iv);
+  if (typeof ciphertext === "string" && ciphertext.length > MAX_CIPHERTEXT_BASE64URL_CHARS) {
+    return noStoreJson({ error: "payload-too-large" }, { status: 413 });
+  }
+  if (
+    ciphertextBytes === null ||
+    ciphertextBytes > MAX_CIPHERTEXT_BYTES ||
+    ivBytes !== 12
+  ) {
     return noStoreJson({ error: "bad-envelope" }, { status: 400 });
   }
   let expiresAt: number | undefined;

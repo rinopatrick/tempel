@@ -84,4 +84,16 @@ describe("createShareLink", () => {
       }),
     ).rejects.toThrow(/^HTTP 500\.$/);
   });
+  it("rejects a secret over 16 KiB before encryption or network use", async () => {
+    await expect(
+      createShareLink({
+        origin: "https://tempel.test",
+        secret: "x".repeat(16 * 1024 + 1),
+        ttlSeconds: 3600,
+      }),
+    ).rejects.toThrow(/16 KiB/i);
+    expect(encryptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
 });
