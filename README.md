@@ -66,7 +66,6 @@ if it cannot initialize. A running memory store reports `"store": "memory"`.
 |---|---|
 | `TEMPEL_DB_PATH` | SQLite file path. Defaults to `data/secrets.db`. |
 | `TEMPEL_STORE` | Set to `memory` for dev only. Leave unset in production. |
-| `TEMPEL_PROBE_SEED` | Set to `1` only for the pre-release verify run. The seed route answers 404 without it. |
 | `PORT` | Port that `next start` binds. |
 
 ## Stack

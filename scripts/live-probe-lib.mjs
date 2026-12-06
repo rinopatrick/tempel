@@ -306,25 +306,6 @@ export async function runLiveProbe({
       );
     }
   } else {
-    // Seed a past-expiry row on the isolated instance to verify the TTL path.
-    const expiredId = "e".repeat(ID_LEN);
-    const seed = await request("/api/seed-expired", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: expiredId }),
-    });
-    if (seed.status !== 201) {
-      throw new Error(`Expected the isolated seed route to return 201, got ${seed.status}`);
-    }
-
-    const expired = await request(`/api/secrets/${expiredId}`);
-    const expiredJson = await expired.json().catch(() => ({}));
-    check(
-      "410 expired",
-      expired.status === 410 && expiredJson.reason === "expired",
-      `status=${expired.status} body=${JSON.stringify(expiredJson)}`,
-    );
-
     // Give the isolated rate-limit check its own fixture IP budget.
     let limitedIsolated;
     for (let i = 0; i <= POST_RATE_LIMIT; i += 1) {

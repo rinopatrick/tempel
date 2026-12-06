@@ -4,7 +4,6 @@ set -euo pipefail
 probe_dir=$(mktemp -d)
 export NODE_ENV=production
 export TEMPEL_DB_PATH="$probe_dir/secrets.db"
-export TEMPEL_PROBE_SEED=1
 unset TEMPEL_STORE
 server_pid=
 
@@ -46,6 +45,19 @@ if ((attempt == 30)); then
   echo 'Timed out waiting for the built app.' >&2
   exit 1
 fi
+
+node --input-type=module <<'JS'
+import { DatabaseSync } from "node:sqlite";
+
+const db = new DatabaseSync(process.env.TEMPEL_DB_PATH);
+try {
+  db.prepare(
+    "INSERT INTO secrets (id, ciphertext, iv, expires_at, state) VALUES (?, ?, ?, ?, 'created')",
+  ).run("e".repeat(22), "Y2k", "aXY", Date.now() - 1_000);
+} finally {
+  db.close();
+}
+JS
 
 node scripts/live-probe.mjs "$base_url"
 if grep -Fq '[tempel] file store unavailable' "$probe_dir/server.log"; then
