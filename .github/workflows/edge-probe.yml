@@ -1,0 +1,47 @@
+name: Edge probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: HTTPS base URL for the staging edge
+        required: true
+        type: string
+      origin:
+        description: Direct origin URL expected to be unreachable
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  edge-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22.13.0"
+      - name: Run edge probe
+        env:
+          TEMPEL_EDGE_TARGET: ${{ inputs.target }}
+          TEMPEL_EDGE_ORIGIN: ${{ inputs.origin }}
+        run: |
+          set -euo pipefail
+          args=("$TEMPEL_EDGE_TARGET" --edge --evidence edge-probe.json)
+          if [ -n "$TEMPEL_EDGE_ORIGIN" ]; then
+            args+=(--origin "$TEMPEL_EDGE_ORIGIN")
+          fi
+          node scripts/live-probe.mjs "${args[@]}"
+      - name: Upload probe evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tempel-edge-probe-${{ github.run_id }}
+          path: edge-probe.json
+          if-no-files-found: ignore
+          retention-days: 7

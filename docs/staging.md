@@ -44,6 +44,13 @@ The required evidence properties are defined in the
 [deploy verification contract](deploy-verification.md). Copy the ID from
 `PASS POST 201` to check its Burn in the staging database.
 
+If no separate probing machine is available, use the manual `Edge probe` GitHub
+Actions workflow. It runs on a GitHub-hosted runner outside the staging host
+with Node.js 22.13, takes the HTTPS target and expected-unreachable origin as
+inputs, and uploads the probe JSON as a short-lived artifact. Download that
+artifact into the external launch record; do not commit the evidence or real
+hostnames to the repository.
+
 ```sh
 probe_id='<id from PASS POST 201>'
 docker compose -f compose.staging.yaml exec -T app node --input-type=module - "$probe_id" <<'JS'
