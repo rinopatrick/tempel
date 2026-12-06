@@ -26,12 +26,25 @@ function fragmentKey(): string {
 
 export function RevealView({ id }: { id: string }) {
   const attemptedRef = useRef(false);
+  const [secretCopied, setSecretCopied] = useState(false);
+  const [secretCopyFailed, setSecretCopyFailed] = useState(false);
   const [state, setState] = useState<RevealState>(() => {
     if (typeof window !== "undefined" && fragmentKey().length === 0) {
       return { status: "failed", message: "Link tidak valid." };
     }
     return { status: "idle" };
   });
+
+  async function onCopySecret(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setSecretCopied(true);
+      setSecretCopyFailed(false);
+    } catch {
+      setSecretCopied(false);
+      setSecretCopyFailed(true);
+    }
+  }
 
   async function onReveal() {
     if (state.status === "loading" || state.status === "done") return;
@@ -76,12 +89,24 @@ export function RevealView({ id }: { id: string }) {
           Status: rahasia ditampilkan sekali, link hangus.
         </p>
         <div className="flex w-full flex-col gap-4 bg-[var(--tempel-paper)] p-8">
-          <p className="break-all font-mono text-[15px] text-[var(--tempel-ink)]">
+          <p className="break-all whitespace-pre-wrap font-mono text-[15px] text-[var(--tempel-ink)]">
             {state.secret}
           </p>
           <p className="text-[13px] text-[var(--tempel-muted)]">
             Didekripsi lokal. Salin sekarang.
           </p>
+          <button
+            type="button"
+            onClick={() => void onCopySecret(state.secret)}
+            className="w-fit bg-[var(--tempel-ink)] px-4 py-2 text-[13px] font-bold text-[var(--tempel-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
+          >
+            {secretCopied ? "Tersalin" : "Salin rahasia"}
+          </button>
+          {secretCopyFailed ? (
+            <p role="alert" className="text-[13px] text-[var(--tempel-warn)]">
+              Penyalinan gagal. Salin rahasia secara manual.
+            </p>
+          ) : null}
         </div>
       </section>
     );

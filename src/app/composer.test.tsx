@@ -75,6 +75,7 @@ describe("<Composer />", () => {
     );
     await user.click(screen.getByRole("button", { name: /buat link/i }));
     await screen.findByText(link);
+    await user.type(screen.getByRole("textbox", { name: "Secret" }), "db-prod-9f2k");
     await user.click(screen.getByRole("button", { name: /buat link/i }));
 
     const alert = await screen.findByRole("alert");
@@ -134,6 +135,7 @@ describe("<Composer />", () => {
       "Penyalinan gagal. Salin link secara manual.",
     );
 
+    await user.type(screen.getByRole("textbox", { name: "Secret" }), "db-prod-9f2k");
     await user.click(screen.getByRole("button", { name: /buat link/i }));
 
     expect(await screen.findByRole("button", { name: /membuat/i })).not.toBeNull();
@@ -257,4 +259,25 @@ describe("<Composer />", () => {
     expect(textarea).not.toMatch(/focus:outline-none(?!\S)/);
     expect(textarea).toMatch(/focus-visible:/);
   });
+  it("clears the plaintext input after a link is created", async () => {
+    const user = userEvent.setup();
+    createShareLinkMock.mockResolvedValue(`https://tempel.test/s/server-id-1#${"A".repeat(43)}`);
+    render(<Composer />);
+
+    const input = screen.getByRole("textbox", { name: "Secret" }) as HTMLTextAreaElement;
+    await user.type(input, "db-prod-9f2k");
+    await user.click(screen.getByRole("button", { name: /buat link/i }));
+
+    await screen.findByText(/https:\/\/tempel\.test\/s\/server-id-1#/);
+    expect(input.value).toBe("");
+  });
+
+  it("keeps browser text assistants off the secret input", () => {
+    render(<Composer />);
+    const input = screen.getByRole("textbox", { name: "Secret" });
+    expect(input.getAttribute("spellcheck")).toBe("false");
+    expect(input.getAttribute("autocomplete")).toBe("off");
+    expect(input.getAttribute("autocapitalize")).toBe("off");
+  });
+
 });

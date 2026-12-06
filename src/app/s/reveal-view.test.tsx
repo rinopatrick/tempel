@@ -270,4 +270,26 @@ describe("<RevealView />", () => {
     expect(await screen.findByRole("alert")).not.toBeNull();
     expect(revealMock).toHaveBeenCalledTimes(1);
   });
+  it("preserves a multiline secret visually and copies the exact decrypted string", async () => {
+    const user = userEvent.setup();
+    const secret = "first line\n  indented second\n\ntrail  ";
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    revealMock.mockResolvedValue(secret);
+    const { container } = render(<RevealView id="abc_123" />);
+
+    await user.click(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    );
+
+    const rendered = await screen.findByText((_, element) => element?.textContent === secret);
+    expect(rendered.className).toMatch(/whitespace-pre-wrap/);
+    await user.click(screen.getByRole("button", { name: /salin rahasia/i }));
+    expect(writeText).toHaveBeenCalledWith(secret);
+    expect(container.textContent).toContain("Didekripsi lokal. Salin sekarang.");
+  });
+
 });

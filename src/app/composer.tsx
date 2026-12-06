@@ -25,6 +25,7 @@ export default function Composer() {
         ttlSeconds,
       });
       setLink(shareLink);
+      setSecret("");
     } catch (err) {
       setLink(null);
       setError(
@@ -59,6 +60,9 @@ export default function Composer() {
           onChange={(event) => setSecret(event.target.value)}
           placeholder="Tempel password atau API key di sini"
           rows={4}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="off"
           className="w-full bg-transparent font-mono text-[13px] text-[var(--tempel-ink)] placeholder:text-[var(--tempel-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
         />
         <div className="flex flex-wrap items-center gap-3">
