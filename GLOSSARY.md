@@ -11,6 +11,18 @@ ada dalam bentuk plaintext di browser pengirim dan — sesaat — di browser
 penerima. Dalam aplikasi terdeploy yang tidak dimodifikasi, plaintext tidak
 pernah dikirim atau disimpan sebagai plaintext di server.
 
+## Zero-Knowledge
+
+Batas operasional aplikasi terdeploy yang tidak dimodifikasi: server tidak
+pernah menerima plaintext Secret atau Fragment Key. Klaim ini bukan janji
+perlindungan terhadap server jahat/compromised yang mengubah JavaScript yang
+disajikan.
+
+## Envelope
+
+Paket terenkripsi yang dikirim browser ke server dan disimpan server:
+Ciphertext plus IV AES-GCM, tanpa plaintext dan tanpa Fragment Key.
+
 ## State
 
 Status lifecycle sebuah Secret di server. Transisi satu arah, atomik.

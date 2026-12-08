@@ -1,4 +1,4 @@
-import { checkRateLimit, clientIp } from "@/secret/rate-limit";
+import { checkRateLimit, rateLimitIdentity } from "@/secret/rate-limit";
 import { getSharedVault, VaultUnavailableError } from "@/secret/vault";
 import { noStoreJson } from "../no-store-json";
 
@@ -15,7 +15,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const limited = checkRateLimit(clientIp(_request), "get-secret");
+  const limited = checkRateLimit(rateLimitIdentity(_request), "get-secret");
   if (!limited.allowed) {
     return noStoreJson(
       { error: "rate-limited" },

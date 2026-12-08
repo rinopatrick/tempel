@@ -5,7 +5,7 @@ import {
   RATE_LIMIT_WINDOW_MS,
   bucketCount,
   checkRateLimit,
-  clientIp,
+  rateLimitIdentity,
   resetRateLimits,
 } from "./rate-limit";
 
@@ -111,7 +111,7 @@ describe("rate limit", () => {
     const req = new Request("http://localhost/api/secrets", {
       headers: { "x-forwarded-for": "5.5.5.5, 6.6.6.6" },
     });
-    expect(clientIp(req)).toBe("5.5.5.5");
+    expect(rateLimitIdentity(req)).toBe("5.5.5.5");
   });
 
   it("ignores CF-Connecting-IP when the trusted chain exists", () => {
@@ -121,7 +121,7 @@ describe("rate limit", () => {
         "x-forwarded-for": "9.9.9.9, 5.5.5.5",
       },
     });
-    expect(clientIp(req)).toBe("9.9.9.9");
+    expect(rateLimitIdentity(req)).toBe("9.9.9.9");
   });
 
   it("ignores a Vercel header when the trusted chain exists", () => {
@@ -131,7 +131,7 @@ describe("rate limit", () => {
         "x-forwarded-for": "9.9.9.9, 10.0.0.1",
       },
     });
-    expect(clientIp(req)).toBe("9.9.9.9");
+    expect(rateLimitIdentity(req)).toBe("9.9.9.9");
   });
   it("trusts only the proxy-owned forwarded header", () => {
     const req = new Request("http://localhost/api/secrets", {
@@ -142,14 +142,14 @@ describe("rate limit", () => {
         "x-forwarded-for": "5.5.5.5, 6.6.6.6",
       },
     });
-    expect(clientIp(req)).toBe("5.5.5.5");
+    expect(rateLimitIdentity(req)).toBe("5.5.5.5");
   });
 
   it("shares one unknown bucket when the trusted header is absent", () => {
     const req = new Request("http://localhost/api/secrets", {
       headers: { "cf-connecting-ip": "1.2.3.4" },
     });
-    expect(clientIp(req)).toBe("unknown");
+    expect(rateLimitIdentity(req)).toBe("unknown");
   });
 
   it("buckets IPv6 addresses by /64", () => {
@@ -159,8 +159,8 @@ describe("rate limit", () => {
     const b = new Request("http://localhost/api/secrets", {
       headers: { "x-forwarded-for": "2001:db8:abcd:1234:ffff:ffff:ffff:ffff" },
     });
-    expect(clientIp(a)).toBe("2001:db8:abcd:1234::/64");
-    expect(clientIp(b)).toBe(clientIp(a));
+    expect(rateLimitIdentity(a)).toBe("2001:db8:abcd:1234::/64");
+    expect(rateLimitIdentity(b)).toBe(rateLimitIdentity(a));
   });
 
   it("canonicalizes equivalent IPv6 spellings into the same /64 bucket", () => {
@@ -170,7 +170,7 @@ describe("rate limit", () => {
     const padded = new Request("http://localhost/api/secrets", {
       headers: { "x-forwarded-for": "2001:0db8:abcd:1234:0000:0000:0000:0001" },
     });
-    expect(clientIp(padded)).toBe(clientIp(compressed));
+    expect(rateLimitIdentity(padded)).toBe(rateLimitIdentity(compressed));
   });
 
 });

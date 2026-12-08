@@ -1,3 +1,5 @@
+import { base64UrlToBytes, bytesToBase64Url } from "./base64";
+
 export interface StoredEnvelope {
   ciphertext: string;
   iv: string;
@@ -17,30 +19,6 @@ export interface SealedSecret {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function base64UrlToBytes(base64url: string): Uint8Array<ArrayBuffer> {
-  let base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
-  const padding = base64.length % 4;
-  if (padding === 1) throw new Error("bad fragment key encoding");
-  if (padding > 0) base64 += "=".repeat(4 - padding);
-  return base64ToBytes(base64);
-}
 
 export async function encryptSecret(plaintext: string): Promise<SealedSecret> {
   const key = await crypto.subtle.generateKey(

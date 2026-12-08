@@ -1,10 +1,11 @@
+import { ALLOWED_TTL_SECONDS, MAX_SECRET_PLAINTEXT_BYTES } from "./create-contract";
 import { encryptSecret } from "./crypto";
 import { buildShareLink } from "./share-link";
 
 export const TTL_OPTIONS = [
-  { label: "1 jam", seconds: 3600 },
-  { label: "6 jam", seconds: 21600 },
-  { label: "24 jam", seconds: 86400 },
+  { label: "1 jam", seconds: ALLOWED_TTL_SECONDS[0] },
+  { label: "6 jam", seconds: ALLOWED_TTL_SECONDS[1] },
+  { label: "24 jam", seconds: ALLOWED_TTL_SECONDS[2] },
 ] as const;
 
 export interface CreateShareLinkInput {
@@ -21,7 +22,7 @@ export async function createShareLink({
   if (secret.trim().length === 0) {
     throw new Error("Secret tidak boleh kosong.");
   }
-  if (new TextEncoder().encode(secret).length > 16 * 1024) {
+  if (new TextEncoder().encode(secret).length > MAX_SECRET_PLAINTEXT_BYTES) {
     throw new Error("Secret tidak boleh lebih dari 16 KiB.");
   }
   const sealed = await encryptSecret(secret);

@@ -1,27 +1,14 @@
-import { checkRateLimit, clientIp } from "@/secret/rate-limit";
+import { base64UrlByteLength, bytesToBase64Url } from "@/secret/base64";
+import {
+  ALLOWED_TTL_SECONDS,
+  MAX_CIPHERTEXT_BASE64URL_CHARS,
+  MAX_CIPHERTEXT_BYTES,
+} from "@/secret/create-contract";
+import { checkRateLimit, rateLimitIdentity } from "@/secret/rate-limit";
 import { getSharedVault, VaultUnavailableError } from "@/secret/vault";
 import { noStoreJson } from "./no-store-json";
 
-const TTL_ALLOWLIST = [3_600, 21_600, 86_400];
-const MAX_SECRET_PLAINTEXT_BYTES = 16 * 1024;
-const AES_GCM_TAG_BYTES = 16;
-const MAX_CIPHERTEXT_BYTES = MAX_SECRET_PLAINTEXT_BYTES + AES_GCM_TAG_BYTES;
-const MAX_CIPHERTEXT_BASE64URL_CHARS = 21_867;
 const MAX_CREATE_BODY_BYTES = 32 * 1024;
-
-function base64UrlBytes(value: unknown): number | null {
-  if (typeof value !== "string" || value.length === 0) return null;
-  if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) return null;
-  let base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padding = base64.length % 4;
-  if (padding > 0) base64 += "=".repeat(4 - padding);
-  try {
-    return atob(base64).length;
-  } catch {
-    return null;
-  }
-}
-
 
 async function readBoundedBody(request: Request): Promise<{ text: string } | { tooLarge: true }> {
   if (request.body === null) return { text: "" };
@@ -48,17 +35,11 @@ async function readBoundedBody(request: Request): Promise<{ text: string } | { t
 }
 
 function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 export async function POST(request: Request) {
-  const limited = checkRateLimit(clientIp(request), "post-secret");
+  const limited = checkRateLimit(rateLimitIdentity(request), "post-secret");
   if (!limited.allowed) {
     return noStoreJson(
       { error: "rate-limited" },
@@ -95,8 +76,8 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "key-rejected" }, { status: 400 });
   }
   const { ciphertext, iv, ttlSeconds } = record;
-  const ciphertextBytes = base64UrlBytes(ciphertext);
-  const ivBytes = base64UrlBytes(iv);
+  const ciphertextBytes = base64UrlByteLength(ciphertext);
+  const ivBytes = base64UrlByteLength(iv);
   if (typeof ciphertext === "string" && ciphertext.length > MAX_CIPHERTEXT_BASE64URL_CHARS) {
     return noStoreJson({ error: "payload-too-large" }, { status: 413 });
   }
@@ -112,7 +93,7 @@ export async function POST(request: Request) {
     if (
       typeof ttlSeconds !== "number" ||
       !Number.isInteger(ttlSeconds) ||
-      !TTL_ALLOWLIST.includes(ttlSeconds)
+      !(ALLOWED_TTL_SECONDS as readonly number[]).includes(ttlSeconds)
     ) {
       return noStoreJson({ error: "bad-ttl" }, { status: 400 });
     }

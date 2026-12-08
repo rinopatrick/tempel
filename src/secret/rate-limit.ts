@@ -118,7 +118,7 @@ function clientIdentity(ip: string): string | null {
   return `${network.join(":")}::/64`;
 }
 
-export function clientIp(request: Request): string {
+export function rateLimitIdentity(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded === null) return "unknown";
   const first = forwarded.split(",")[0].trim();

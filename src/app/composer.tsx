@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createShareLink, TTL_OPTIONS } from "@/secret/composer";
+import { useCopyFeedback } from "./use-copy-feedback";
 
 const COPY_FAILED = "Penyalinan gagal. Salin link secara manual.";
 
@@ -11,13 +12,13 @@ export default function Composer() {
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const copyFeedback = useCopyFeedback();
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    setCopied(false);
+    copyFeedback.reset();
     try {
       const shareLink = await createShareLink({
         origin: window.location.origin,
@@ -38,12 +39,9 @@ export default function Composer() {
 
   async function onCopy() {
     if (link === null) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
+    if (await copyFeedback.copy(link)) {
       setError((current) => (current === COPY_FAILED ? null : current));
-    } catch {
-      setCopied(false);
+    } else {
       setError(COPY_FAILED);
     }
   }
@@ -107,7 +105,7 @@ export default function Composer() {
             onClick={onCopy}
             className="w-fit bg-[var(--tempel-ink)] px-4 py-2 text-[13px] font-bold text-[var(--tempel-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
           >
-            {copied ? "Tersalin" : "Salin link"}
+            {copyFeedback.copied ? "Tersalin" : "Salin link"}
           </button>
         </div>
       )}

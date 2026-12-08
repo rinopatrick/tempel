@@ -8,6 +8,7 @@ import {
   RevealNetworkError,
   RevealUnavailableError,
 } from "@/secret/reveal";
+import { useCopyFeedback } from "../use-copy-feedback";
 
 export type RevealState =
   | { status: "idle" }
@@ -26,25 +27,13 @@ function fragmentKey(): string {
 
 export function RevealView({ id }: { id: string }) {
   const attemptedRef = useRef(false);
-  const [secretCopied, setSecretCopied] = useState(false);
-  const [secretCopyFailed, setSecretCopyFailed] = useState(false);
+  const copyFeedback = useCopyFeedback();
   const [state, setState] = useState<RevealState>(() => {
     if (typeof window !== "undefined" && fragmentKey().length === 0) {
       return { status: "failed", message: "Link tidak valid." };
     }
     return { status: "idle" };
   });
-
-  async function onCopySecret(secret: string) {
-    try {
-      await navigator.clipboard.writeText(secret);
-      setSecretCopied(true);
-      setSecretCopyFailed(false);
-    } catch {
-      setSecretCopied(false);
-      setSecretCopyFailed(true);
-    }
-  }
 
   async function onReveal() {
     if (state.status === "loading" || state.status === "done") return;
@@ -97,12 +86,12 @@ export function RevealView({ id }: { id: string }) {
           </p>
           <button
             type="button"
-            onClick={() => void onCopySecret(state.secret)}
+            onClick={() => void copyFeedback.copy(state.secret)}
             className="w-fit bg-[var(--tempel-ink)] px-4 py-2 text-[13px] font-bold text-[var(--tempel-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
           >
-            {secretCopied ? "Tersalin" : "Salin rahasia"}
+            {copyFeedback.copied ? "Tersalin" : "Salin rahasia"}
           </button>
-          {secretCopyFailed ? (
+          {copyFeedback.copyFailed ? (
             <p role="alert" className="text-[13px] text-[var(--tempel-warn)]">
               Penyalinan gagal. Salin rahasia secara manual.
             </p>

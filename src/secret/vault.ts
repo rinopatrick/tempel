@@ -1,10 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_TTL_MS } from "./create-contract";
 import type { StoredEnvelope } from "./crypto";
 import { nextSecretState, type SecretState } from "./secret-state";
 
-export const DEFAULT_TTL_MS = 3_600_000;
 const TOMBSTONE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 100;
 

@@ -1,11 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { bytesToBase64 } from "./secret/base64";
 import { contentSecurityPolicy } from "./security/csp";
 
 function nonce(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+  return bytesToBase64(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 export function middleware(request: NextRequest) {
