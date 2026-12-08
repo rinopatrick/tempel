@@ -34,6 +34,7 @@ function securityHeaders() {
     "cross-origin-opener-policy": "same-origin",
     "cross-origin-resource-policy": "same-origin",
     "x-robots-tag": "noindex, nofollow",
+    "strict-transport-security": "max-age=31536000",
   };
 }
 

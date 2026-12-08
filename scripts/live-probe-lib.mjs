@@ -346,8 +346,9 @@ export async function runLiveProbe({
         h.get("cross-origin-opener-policy") === "same-origin" &&
         h.get("cross-origin-resource-policy") === "same-origin" &&
         (!expectsNoindex || (h.get("x-robots-tag") ?? "").includes("noindex")) &&
+        (!edge || h.get("strict-transport-security") === "max-age=31536000") &&
         !h.has("x-powered-by"),
-      `csp-wrong=${JSON.stringify([...wrong, ...extra].map((directive) => `${directive}: ${csp[directive] ?? "(missing)"}`))} script=${script} xfo=${h.get("x-frame-options")} xcto=${h.get("x-content-type-options")} referrer=${h.get("referrer-policy")} powered-by=${h.get("x-powered-by")}`,
+      `csp-wrong=${JSON.stringify([...wrong, ...extra].map((directive) => `${directive}: ${csp[directive] ?? "(missing)"}`))} script=${script} xfo=${h.get("x-frame-options")} xcto=${h.get("x-content-type-options")} referrer=${h.get("referrer-policy")} hsts=${h.get("strict-transport-security")} powered-by=${h.get("x-powered-by")}`,
     );
   }
 
