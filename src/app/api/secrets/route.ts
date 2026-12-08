@@ -69,7 +69,8 @@ export async function POST(request: Request) {
     );
   }
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.startsWith("application/json")) {
+  const mediaType = contentType.split(";", 1)[0].trim();
+  if (mediaType !== "application/json") {
     return noStoreJson({ error: "unsupported-media-type" }, { status: 415 });
   }
   const contentLength = Number(request.headers.get("content-length") ?? "0");

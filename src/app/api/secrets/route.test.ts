@@ -150,4 +150,14 @@ describe("POST /api/secrets", () => {
     expect(storeMock).not.toHaveBeenCalled();
   });
 
+  it("rejects a merely json-prefixed content type with 415", async () => {
+    const res = await POST(new Request("http://localhost/api/secrets", {
+      body: JSON.stringify({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }),
+      headers: { "content-type": "application/jsonx" },
+      method: "POST",
+    }));
+    expect(res.status).toBe(415);
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
 });

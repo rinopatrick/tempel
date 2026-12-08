@@ -163,4 +163,14 @@ describe("rate limit", () => {
     expect(clientIp(b)).toBe(clientIp(a));
   });
 
+  it("canonicalizes equivalent IPv6 spellings into the same /64 bucket", () => {
+    const compressed = new Request("http://localhost/api/secrets", {
+      headers: { "x-forwarded-for": "2001:db8:abcd:1234::1" },
+    });
+    const padded = new Request("http://localhost/api/secrets", {
+      headers: { "x-forwarded-for": "2001:0db8:abcd:1234:0000:0000:0000:0001" },
+    });
+    expect(clientIp(padded)).toBe(clientIp(compressed));
+  });
+
 });

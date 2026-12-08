@@ -113,7 +113,9 @@ function ipv6Parts(ip: string): string[] | null {
 function clientIdentity(ip: string): string | null {
   if (ipv4Valid(ip)) return ip;
   const parts = ipv6Parts(ip);
-  return parts === null ? null : `${parts.slice(0, 4).join(":")}::/64`;
+  if (parts === null) return null;
+  const network = parts.slice(0, 4).map((part) => parseInt(part, 16).toString(16));
+  return `${network.join(":")}::/64`;
 }
 
 export function clientIp(request: Request): string {
