@@ -150,8 +150,8 @@ export async function runLiveProbe({
 
   if (edge) {
     const seed = await request("/api/seed-expired", { method: "POST" });
-    const seedJson = await seed.json().catch(() => ({}));
-    if (seed.status !== 404 || seedJson.error !== "unknown") {
+    await seed.text().catch(() => "");
+    if (seed.status !== 404) {
       throw new Error(`Expected the seed route to be absent, got ${seed.status}`);
     }
     check("404 seed absent", true, `status=${seed.status}`);

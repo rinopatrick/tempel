@@ -30,6 +30,13 @@ export function base64UrlByteLength(value: unknown): number | null {
   return base64 === null ? null : atob(base64).length;
 }
 
+export function decodeCanonicalBase64Url(value: unknown): Uint8Array<ArrayBuffer> | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  if (normalizeBase64Url(value) === null) return null;
+  const bytes = base64UrlToBytes(value);
+  return bytesToBase64Url(bytes) === value ? bytes : null;
+}
+
 export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
   const bytes = new Uint8Array(new ArrayBuffer(binary.length));

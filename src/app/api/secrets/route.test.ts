@@ -77,6 +77,13 @@ describe("POST /api/secrets", () => {
     expect(storeMock).not.toHaveBeenCalled();
   });
 
+  it("rejects noncanonical base64url pad bits with 400", async () => {
+    const res = await POST(jsonRequest({ ciphertext: "Y2l", iv: "AAAAAAAAAAAAAAAA" }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "bad-envelope" });
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
   it("rejects an out-of-range ttl with 400", async () => {
     const res = await POST(
       jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 999999 }),

@@ -19,7 +19,7 @@ data/
 
 # ---> Private: agent config, approved canvas, scraped assets
 CLAUDE.md
-design
+/design
 tempel.pen
 embedded-image*.jpg
 screenshot-glideapps.com-*.png

@@ -61,6 +61,7 @@ export default function Composer() {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
+          autoCorrect="off"
           className="w-full bg-transparent font-mono text-[13px] text-[var(--tempel-ink)] placeholder:text-[var(--tempel-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
         />
         <div className="flex flex-wrap items-center gap-3">

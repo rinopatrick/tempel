@@ -1,4 +1,4 @@
-import { base64UrlByteLength, bytesToBase64Url } from "@/secret/base64";
+import { bytesToBase64Url, decodeCanonicalBase64Url } from "@/secret/base64";
 import {
   ALLOWED_TTL_SECONDS,
   MAX_CIPHERTEXT_BASE64URL_CHARS,
@@ -76,8 +76,8 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "key-rejected" }, { status: 400 });
   }
   const { ciphertext, iv, ttlSeconds } = record;
-  const ciphertextBytes = base64UrlByteLength(ciphertext);
-  const ivBytes = base64UrlByteLength(iv);
+  const ciphertextBytes = decodeCanonicalBase64Url(ciphertext)?.length ?? null;
+  const ivBytes = decodeCanonicalBase64Url(iv)?.length ?? null;
   if (typeof ciphertext === "string" && ciphertext.length > MAX_CIPHERTEXT_BASE64URL_CHARS) {
     return noStoreJson({ error: "payload-too-large" }, { status: 413 });
   }

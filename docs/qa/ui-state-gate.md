@@ -36,14 +36,15 @@ records the reference values for review.
 
 ## Capture path
 
-The twelve states come from the running app, driven in a real browser:
+The twelve states come from the production app, driven in real Chromium by
+the committed evidence harness:
 
-1. Start the app with `npm run dev`.
-2. Open it in a real browser and drive the composer and reveal flows
-   into each state named above.
-3. Capture one screenshot per state — twelve in total.
-4. Attach them to the PR only. No capture file, image, or harness is
-   committed to the repo.
+1. Run `npm run test:browser`. The harness builds no screenshots into the
+   repo; it writes `01-composer-idle.png` through `12-reveal-failed.png`
+   under `test-results/browser-artifacts/`.
+2. Inspect all twelve generated images as a human reviewer.
+3. Attach or link the images in the PR only. Generated capture files never
+   enter the repo.
 
 ## Sign-off
 
@@ -62,6 +63,7 @@ unticked; the signed copy lives with the PR it gates.
 npx tsc --noEmit
 npm test -- --run
 npm run build
+npm run test:browser
 ```
 
 `npm run build` prints the route table. Both secret routes must appear as
