@@ -22,6 +22,8 @@ On each new store, SQLite clears a batch of expired envelopes and removes a batc
 
 Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The canonical proxy owns `x-forwarded-for`; the app ignores other platform client-IP headers even if they arrive. IPv6 clients share one `/64` budget. Run behind the proxy specified in `docs/adr/0001-deploy-target-and-release.md` and `docs/adr/0004-trusted-client-identity.md`.
 
+Create accepts only an `application/json` envelope. The browser rejects plaintext over 16 KiB before encryption; the server independently bounds the streamed body at 32 KiB, requires canonical unpadded base64url, and requires the AES-GCM IV to decode to exactly 12 bytes.
+
 ## Run it locally
 
 You need Node 22.13+ (minimum) and npm. This is the first Node 22 release
