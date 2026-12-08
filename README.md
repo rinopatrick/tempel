@@ -20,7 +20,7 @@ On each new store, SQLite clears a batch of expired envelopes and removes a batc
 
 ## Abuse limits
 
-Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The canonical proxy owns `x-forwarded-for`; the app ignores other platform client-IP headers even if they arrive. IPv6 clients share one `/64` budget. Run behind the proxy specified in `docs/adr/0001-deploy-target-and-release.md` and `docs/adr/0004-trusted-client-identity.md`.
+Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The canonical proxy owns `x-forwarded-for`; the app ignores other platform client-IP headers even if they arrive. IPv6 clients share one `/64` budget. Run behind the canonical TLS proxy in `deploy/`; it owns `x-forwarded-for` and strips client-supplied forwarding headers.
 
 Create accepts only an `application/json` envelope. The browser rejects plaintext over 16 KiB before encryption; the server independently bounds the streamed body at 32 KiB, requires canonical unpadded base64url, and requires the AES-GCM IV to decode to exactly 12 bytes.
 
@@ -38,7 +38,7 @@ Open `http://localhost:3000` and create a secret. Open the link it returns in a 
 
 ## Checks
 
-See the [v1 threat model and security launch gate](docs/security-acceptance.md).
+The launch gate is executable: `npm test`, `npm run build`, and `bash scripts/verify-release.sh` against the staging deployment, which runs the live probe over create/reveal/burn, abuse limits, and security headers.
 
 ```sh
 npx tsc --noEmit
@@ -48,7 +48,7 @@ npm run test:browser
 
 ## Ship it
 
-The canonical production artifact is the CI-built Docker image behind the trusted TLS proxy described in [ADR-0001](docs/adr/0001-deploy-target-and-release.md) and [ADR-0003](docs/adr/0003-canonical-immutable-container-release.md). Deploy the exact GHCR image digest recorded by CI; do not rebuild on the production host. SQLite lives on the persistent `vault` volume.
+The canonical production artifact is the CI-built Docker image behind the trusted TLS proxy in `deploy/`. Deploy the exact GHCR image digest recorded by CI; do not rebuild on the production host. SQLite lives on the persistent `vault` volume.
 
 Before a release:
 
@@ -61,7 +61,7 @@ npm run test:browser
 bash scripts/verify-release.sh
 ```
 
-The [staging setup](docs/staging.md) runs the Compose stack behind Caddy and includes the [edge checks](docs/security-acceptance.md#launch-gate). For staging development, `docker compose -f compose.staging.yaml up --build --wait` builds locally. For release deployment, set `TEMPEL_IMAGE` to the exact immutable image reference (including digest) and deploy with the same Compose project so the vault volume survives rollback and redeploy.
+The [staging setup](docs/staging.md) runs the Compose stack behind Caddy and the edge probe checks. For staging development, `docker compose -f compose.staging.yaml up --build --wait` builds locally. For release deployment, set `TEMPEL_IMAGE` to the exact immutable image reference (including digest) and deploy with the same Compose project so the vault volume survives rollback and redeploy.
 
 `GET /api/health` answers `200 { "status": "ok", "store": "file" }` for a
 healthy production File Vault, or `503 { "status": "unavailable", "store": "file" }`
