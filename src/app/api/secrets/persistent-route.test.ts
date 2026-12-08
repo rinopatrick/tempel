@@ -41,7 +41,7 @@ describe("routes against the persistent store", () => {
     vi.stubEnv("TEMPEL_DB_PATH", dbDirectory);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+    const res = await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
 
     expect(res.status).toBe(503);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -65,7 +65,7 @@ describe("routes against the persistent store", () => {
 
   it("POST 201 then reveal 200 then 410 burned across shared instances", async () => {
     const created = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 3_600 }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 3_600 }),
     );
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -76,7 +76,7 @@ describe("routes against the persistent store", () => {
       params: Promise.resolve({ id }),
     });
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ ciphertext: "Y2k", iv: "aXY" });
+    expect(await first.json()).toEqual({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" });
 
     resetSharedVault();
     const second = await GET(
@@ -95,7 +95,7 @@ describe("routes against the persistent store", () => {
       // reveal path itself lazy-burns (no sweeper, no status call first).
       (Date as unknown as { now: () => number }).now = () => realNow();
       const created = await POST(
-        jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 3_600 }),
+        jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 3_600 }),
       );
       expect(created.status).toBe(201);
       const { id } = (await created.json()) as { id: string };
@@ -126,7 +126,7 @@ describe("routes against the persistent store", () => {
 
   it("wins once end to end: first reveal 200, second 410 burned, unknown 404", async () => {
     const created = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 3_600 }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 3_600 }),
     );
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -135,7 +135,7 @@ describe("routes against the persistent store", () => {
       params: Promise.resolve({ id }),
     });
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ ciphertext: "Y2k", iv: "aXY" });
+    expect(await first.json()).toEqual({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" });
 
     const second = await GET(
       new Request(`http://localhost/api/secrets/${id}`),
@@ -156,7 +156,7 @@ describe("routes against the persistent store", () => {
   });
 
   it("replies 410 for a retained tombstone and 404 after a new store purges it", async () => {
-    const created = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+    const created = await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
     const get = () => GET(new Request(`http://localhost/api/secrets/${id}`), {
@@ -173,7 +173,7 @@ describe("routes against the persistent store", () => {
       expect(await retained.json()).toEqual({ error: "gone", reason: "burned" });
 
       clock.mockReturnValue(burnedAt + sevenDaysMs);
-      const next = await POST(jsonRequest({ ciphertext: "Y2k", iv: "aXY" }));
+      const next = await POST(jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA" }));
       expect(next.status).toBe(201);
       const purged = await get();
       expect(purged.status).toBe(404);
@@ -186,7 +186,7 @@ describe("routes against the persistent store", () => {
 
   it("concurrent reveals yield one winner with losers burned", async () => {
     const created = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", ttlSeconds: 3_600 }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", ttlSeconds: 3_600 }),
     );
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -203,7 +203,7 @@ describe("routes against the persistent store", () => {
     expect(winners).toHaveLength(1);
     expect(await winners[0].json()).toEqual({
       ciphertext: "Y2k",
-      iv: "aXY",
+      iv: "AAAAAAAAAAAAAAAA",
     });
     for (const loser of attempts.filter((res) => res.status !== 200)) {
       expect(loser.status).toBe(410);
@@ -220,7 +220,7 @@ describe("routes against the persistent store", () => {
 
   it("rejects a key-bearing envelope with 400 key-rejected", async () => {
     const res = await POST(
-      jsonRequest({ ciphertext: "Y2k", iv: "aXY", key: "k" }),
+      jsonRequest({ ciphertext: "Y2k", iv: "AAAAAAAAAAAAAAAA", key: "k" }),
     );
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "key-rejected" });
