@@ -7,9 +7,9 @@ The proxy requirements below clarify the original decision; the deployment targe
 ## Context
 
 Tempel ships a Next.js app with a SQLite file store at `data/secrets.db`.
-The limiter checks `CF-Connecting-IP`, `X-Vercel-Forwarded-For`,
-`X-Forwarded-For`, then `X-Real-IP`. On a single host behind a trusted
-proxy, only the client address set by that proxy is trustworthy.
+Only the client address supplied by the trusted proxy is trustworthy.
+ADR-0004 now narrows the application-side contract to the proxy-owned
+`X-Forwarded-For` value.
 
 ## Decision
 
@@ -24,8 +24,6 @@ Env contract, all required in production:
 
 - `TEMPEL_DB_PATH`: absolute path to the SQLite file on persistent disk.
 - `TEMPEL_STORE`: unset (file store). `memory` is dev only.
-- `TEMPEL_PROBE_SEED`: unset or `0` in production, `1` only for the
-  pre-release verify run. The seed route answers 404 without it.
 - `PORT`: the port `next start` binds.
 
 Reproducible release checklist, same order every time:
@@ -44,8 +42,8 @@ a persistent SQLite volume on one host.
 
 ## Consequences
 
-The limiter keeps its current header order on this target. A move to
-Vercel or Cloudflare reopens this ADR and repoints `clientIp` at the
-platform-owned header. Multi-replica deploy needs shared rate state plus
-a shared store, both out of scope here. `data/` stays gitignored, so the
-database never ships with the build.
+ADR-0004 supersedes the older multi-header client-IP order on this target.
+ADR-0003 makes the immutable container image the canonical release artifact.
+Multi-replica deploy needs shared rate state plus a shared store, both out
+of scope here. `data/` stays gitignored, so the database never ships with
+the build.

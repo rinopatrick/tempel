@@ -2,8 +2,21 @@ name: tempel-staging
 
 services:
   app:
+    image: ${TEMPEL_IMAGE:-tempel-local}
     build: .
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+      - /app/.next/cache:rw,noexec,nosuid,size=64m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       PORT: "3000"
       TEMPEL_DB_PATH: /var/lib/tempel/secrets.db
@@ -29,8 +42,15 @@ services:
       start_period: 15s
 
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       TEMPEL_STAGING_DOMAIN: ${TEMPEL_STAGING_DOMAIN:?Set the staging hostname}
     depends_on:

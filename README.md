@@ -4,7 +4,7 @@
 
 Send a secret. The link burns on first open.
 
-Tempel shares passwords and API keys through links that work once. Your browser encrypts the secret with AES-256-GCM before it leaves your machine. The server stores only ciphertext. The key travels in the URL fragment, and browsers never send fragments to servers. The server cannot read your secret. The create endpoint rejects any body that contains `key` or `plaintext`, so plaintext has no path to the server.
+Tempel shares passwords and API keys through links that work once. Your browser encrypts the secret with AES-256-GCM before it leaves your machine. The server stores only ciphertext. The key travels in the URL fragment, and browsers never send fragments to servers. Under the unmodified deployed application, the server never receives your plaintext secret or key. The create endpoint rejects any body that contains `key` or `plaintext`, so plaintext has no intended path to the server. This does not protect against a malicious or compromised server serving altered JavaScript.
 
 ## How a secret flows
 
@@ -20,7 +20,7 @@ On each new store, SQLite clears a batch of expired envelopes and removes a batc
 
 ## Abuse limits
 
-Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The IP comes from `cf-connecting-ip` first, then `x-vercel-forwarded-for`, `x-forwarded-for`, and `x-real-ip`. Run behind a proxy you trust, because a forged header sends the cap after the wrong address. `docs/adr/0001-deploy-target-and-release.md` records the deploy target this order assumes.
+Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The canonical proxy owns `x-forwarded-for`; the app ignores other platform client-IP headers even if they arrive. IPv6 clients share one `/64` budget. Run behind the proxy specified in `docs/adr/0001-deploy-target-and-release.md` and `docs/adr/0004-trusted-client-identity.md`.
 
 ## Run it locally
 
@@ -45,7 +45,9 @@ npm test -- --run
 
 ## Ship it
 
-The supported target is one Node host running `next start` behind a trusted TLS proxy. It replaces `X-Forwarded-For` and strips the other client-IP headers as specified in [ADR-0001](docs/adr/0001-deploy-target-and-release.md). SQLite lives in a file on persistent disk. The database never ships with the build, because `data/` is gitignored.
+The canonical production artifact is the CI-built Docker image behind the trusted TLS proxy described in [ADR-0001](docs/adr/0001-deploy-target-and-release.md) and [ADR-0003](docs/adr/0003-canonical-immutable-container-release.md). Deploy the exact GHCR image digest recorded by CI; do not rebuild on the production host. SQLite lives on the persistent `vault` volume.
+
+Before a release:
 
 ```sh
 npm ci
@@ -53,10 +55,9 @@ npx tsc --noEmit
 npm test -- --run
 npm run build
 bash scripts/verify-release.sh
-TEMPEL_DB_PATH=/var/lib/tempel/secrets.db PORT=3111 node_modules/.bin/next start
 ```
 
-The [staging setup](docs/staging.md) runs the same app behind a TLS proxy and includes the [edge checks](docs/security-acceptance.md#launch-gate).
+The [staging setup](docs/staging.md) runs the Compose stack behind Caddy and includes the [edge checks](docs/security-acceptance.md#launch-gate). For staging development, `docker compose -f compose.staging.yaml up --build --wait` builds locally. For release deployment, set `TEMPEL_IMAGE` to the exact immutable image reference (including digest) and deploy with the same Compose project so the vault volume survives rollback and redeploy.
 
 `GET /api/health` answers `200 { "status": "ok", "store": "file" }` for a
 healthy production File Vault, or `503 { "status": "unavailable", "store": "file" }`
@@ -66,6 +67,7 @@ if it cannot initialize. A running memory store reports `"store": "memory"`.
 |---|---|
 | `TEMPEL_DB_PATH` | SQLite file path. Defaults to `data/secrets.db`. |
 | `TEMPEL_STORE` | Set to `memory` for dev only. Leave unset in production. |
+| `TEMPEL_IMAGE` | Exact image reference for an immutable release deployment. |
 | `PORT` | Port that `next start` binds. |
 
 ## Stack
