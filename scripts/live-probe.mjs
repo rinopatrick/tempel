@@ -1,4 +1,4 @@
-// Isolated local instance: node scripts/live-probe.mjs [baseUrl]
+// Isolated instance prepared by scripts/verify-release.sh: node scripts/live-probe.mjs [baseUrl]
 // HTTPS staging edge without the removed seed route:
 // node scripts/live-probe.mjs https://host --edge --origin http://host:3000 --evidence evidence.json
 import { parseLiveProbeArgs, runLiveProbe, writeProbeEvidence } from "./live-probe-lib.mjs";

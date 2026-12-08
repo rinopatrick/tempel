@@ -305,6 +305,17 @@ export async function runLiveProbe({
       );
     }
   } else {
+    // verify-release.sh seeds this past-expiry row directly in the isolated
+    // SQLite vault before starting the probe.
+    const expiredId = "e".repeat(ID_LEN);
+    const expired = await request(`/api/secrets/${expiredId}`);
+    const expiredJson = await expired.json().catch(() => ({}));
+    check(
+      "410 expired",
+      expired.status === 410 && expiredJson.reason === "expired",
+      `status=${expired.status} body=${JSON.stringify(expiredJson)}`,
+    );
+
     // Give the isolated rate-limit check its own fixture IP budget.
     let limitedIsolated;
     for (let i = 0; i <= POST_RATE_LIMIT; i += 1) {
