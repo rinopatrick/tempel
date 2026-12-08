@@ -202,7 +202,7 @@ describe("<Composer />", () => {
     expect(globalsCss).toMatch(/Inter/);
     expect(globalsCss).toMatch(/IBM Plex Mono/);
     const layoutTsx = readFileSync("src/app/layout.tsx", "utf8");
-    expect(layoutTsx).toMatch(/next\/font\/google/);
+    expect(layoutTsx).not.toMatch(/next\/font\/google/);
     expect(layoutTsx).not.toMatch(/fonts\.googleapis/);
   });
 

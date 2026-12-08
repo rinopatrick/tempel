@@ -23,31 +23,25 @@ describe("token contract", () => {
     expect(tokens.size).toEqual([13, 15, 17, 40, 56, 60]);
   });
 
-  it("self-hosts the contract fonts through next/font (#70)", () => {
-    const layout = readFileSync("src/app/layout.tsx", "utf8");
-    expect(layout).toMatch(
-      /import\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*["']next\/font\/google["']/,
-    );
-    expect(layout).toMatch(
-      /import\s*\{[^}]*\bIBM_Plex_Mono\b[^}]*\}\s*from\s*["']next\/font\/google["']/,
-    );
-    expect(layout).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
-  });
-
-  it("points the token CSS vars at the self-hosted fonts (#70)", () => {
-    const layout = readFileSync("src/app/layout.tsx", "utf8");
-    expect(layout).toMatch(/variable:\s*["']--tempel-sans["']/);
-    expect(layout).toMatch(/variable:\s*["']--tempel-mono["']/);
-    // font-mono must resolve --tempel-mono where it is used, not at :root.
+  it("self-hosts locked contract fonts without a build-time font fetch (#70)", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
-    expect(css).toMatch(/@theme\s+inline\s*\{/);
+    expect(css).toContain('@import "@fontsource/inter/latin-400.css";');
+    expect(css).toContain('@import "@fontsource/inter/latin-700.css";');
+    expect(css).toContain('@import "@fontsource/ibm-plex-mono/latin-400.css";');
+    const layout = readFileSync("src/app/layout.tsx", "utf8");
+    expect(layout).not.toMatch(/next\/font\/google/);
+    expect(layout).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.dependencies["@fontsource/inter"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.dependencies["@fontsource/ibm-plex-mono"]).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("keeps the self-hosted mono font's fallback monospace (#65)", () => {
-    const layout = readFileSync("src/app/layout.tsx", "utf8");
-    const monoOptions = layout.match(/IBM_Plex_Mono\(\{([\s\S]*?)\}\)/)?.[1];
-    expect(monoOptions).toMatch(/adjustFontFallback:\s*false/);
-    expect(monoOptions).toMatch(/fallback:\s*\[\s*["']monospace["']\s*,?\s*\]/);
+  it("keeps the token stacks explicit while the font faces come from locked packages (#65)", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toContain("--tempel-sans: \"Inter\", system-ui, sans-serif;");
+    expect(css).toContain("--tempel-mono: \"IBM Plex Mono\", monospace;");
+    // font-mono must resolve --tempel-mono where it is used, not at :root.
+    expect(css).toMatch(/@theme\s+inline\s*\{/);
   });
 
   it("wires the mono utility to the token stack through the theme layer", () => {
