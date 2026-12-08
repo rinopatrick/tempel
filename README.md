@@ -14,7 +14,7 @@ Tempel shares passwords and API keys through links that work once. Your browser 
 4. The recipient opens the link. The page fetches `/api/secrets/${id}` and decrypts the answer locally with the fragment key.
 5. The first read burns the server row in one atomic step. The next open gets `410 { error: "gone", reason: "burned" }`. A link left unopened past its TTL gets `410` with reason `"expired"`.
 
-Every secret runs `created → viewable → burned`, or `created → expired`. Nothing leaves `burned` or `expired`.
+Every secret runs `created → viewable → burned`, or `created → expired`. `burned` and `expired` are terminal lifecycle states; a later bounded purge can remove their tombstones, after which the same ID is unknown and returns `404` rather than `410`.
 
 On each new store, SQLite clears a batch of expired envelopes and removes a batch of tombstones at least seven days past the burn or expiry. Once removed, the link returns `404` instead of `410`. There is no background cleanup.
 
@@ -41,6 +41,7 @@ See the [v1 threat model and security launch gate](docs/security-acceptance.md).
 ```sh
 npx tsc --noEmit
 npm test -- --run
+npm run test:browser
 ```
 
 ## Ship it
@@ -54,6 +55,7 @@ npm ci
 npx tsc --noEmit
 npm test -- --run
 npm run build
+npm run test:browser
 bash scripts/verify-release.sh
 ```
 

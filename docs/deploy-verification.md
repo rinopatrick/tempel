@@ -40,7 +40,7 @@ rerunning the probe from the same public address.
 ## Observable pass criteria
 
 The probe must report all existing edge checks, including HTTPS, File Vault
-health, a disabled seed route, reveal `200` then `410 burned`, `Cache-Control:
+health, the absent seed route, reveal `200` then `410 burned`, `Cache-Control:
 no-store`, malformed and unknown IDs, key rejection, and security headers.
 
 The deploy-boundary checks must also pass:

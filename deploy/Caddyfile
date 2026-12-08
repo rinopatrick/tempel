@@ -1,4 +1,5 @@
 https://{$TEMPEL_STAGING_DOMAIN} {
+	# Access logs intentionally stay disabled: default URI logs would expose one-time secret IDs.
 	header Strict-Transport-Security "max-age=31536000"
 
 	reverse_proxy app:3000 {

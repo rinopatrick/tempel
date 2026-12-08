@@ -152,9 +152,9 @@ export async function runLiveProbe({
     const seed = await request("/api/seed-expired", { method: "POST" });
     const seedJson = await seed.json().catch(() => ({}));
     if (seed.status !== 404 || seedJson.error !== "unknown") {
-      throw new Error(`Expected the seed route to be disabled, got ${seed.status}`);
+      throw new Error(`Expected the seed route to be absent, got ${seed.status}`);
     }
-    check("404 seed disabled", true, `status=${seed.status}`);
+    check("404 seed absent", true, `status=${seed.status}`);
   }
 
   const created = await request("/api/secrets", {

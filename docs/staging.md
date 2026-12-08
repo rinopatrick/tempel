@@ -22,15 +22,26 @@ Before the first run, the operator needs:
 
 The Compose stack itself requires no GitHub variables or secrets.
 
+For local staging development only, build the image on the host:
+
 ```sh
 export TEMPEL_STAGING_DOMAIN=staging.example.com
 docker compose -f compose.staging.yaml up --build --wait
+```
+
+For a release candidate, deploy the exact immutable CI image instead:
+
+```sh
+export TEMPEL_STAGING_DOMAIN=staging.example.com
+export TEMPEL_IMAGE=ghcr.io/rinopatrick/tempel@sha256:<ci-recorded-digest>
+docker compose -f compose.staging.yaml up --wait
 node scripts/live-probe.mjs "https://$TEMPEL_STAGING_DOMAIN" --edge \
   --origin "http://$TEMPEL_STAGING_DOMAIN:3000" \
   --evidence /tmp/tempel-edge-probe.json
 ```
 
-The build fetches npm dependencies and the app's self-hosted fonts. Compose
+The immutable deployment pulls the already-built image. A local build fetches
+npm dependencies, including the locked self-hosted font packages. Compose
 starts one Node 22 app and gives it a persistent SQLite volume. Only Caddy
 publishes host ports. It replaces `X-Forwarded-For` with the client address,
 strips the other client-IP headers listed in [ADR-0001](adr/0001-deploy-target-and-release.md),
@@ -38,7 +49,7 @@ and forwards Reveal responses without caching them. The example uses Caddy's
 [automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 
 The edge probe uses a disposable envelope. It requires HTTPS, a healthy File
-Vault, and a disabled seed route. Run it from outside the staging host so the
+Vault, and the absence of the removed seed route. Run it from outside the staging host so the
 forwarding-header and direct-origin checks exercise the public network path.
 The required evidence properties are defined in the
 [deploy verification contract](deploy-verification.md). Copy the ID from
@@ -73,8 +84,8 @@ both volumes. Use the same Compose project to reuse them on the next start.
 
 ## Launch evidence checklist
 
-1. Record the candidate commit SHA and the previous known-good commit SHA in the launch record.
-2. Start the stack with `TEMPEL_STAGING_DOMAIN` set and `docker compose -f compose.staging.yaml up --build --wait`.
+1. Record the candidate commit SHA, immutable image digest, previous known-good commit SHA, and previous image digest in the launch record.
+2. Start the stack with `TEMPEL_STAGING_DOMAIN` and the exact candidate `TEMPEL_IMAGE` digest set, using `docker compose -f compose.staging.yaml up --wait`.
 3. Confirm `https://$TEMPEL_STAGING_DOMAIN/api/health` answers `200` with `{"status":"ok","store":"file"}`.
 4. Run the edge probe from the separate probing machine with `--edge` and `--evidence`. The required properties are in the [deploy verification contract](deploy-verification.md).
 5. Copy the ID printed by `PASS POST 201` and run the persisted-burn database check shown above.
@@ -82,11 +93,15 @@ both volumes. Use the same Compose project to reuse them on the next start.
 
 ## Rollback path
 
-Before exposing a new candidate, record the previous known-good commit SHA. To roll back, check out that commit on the host and redeploy it with the same Compose project so the `vault` and `caddy-data` volumes stay intact:
+Before exposing a new candidate, record the previous known-good commit SHA and image digest. To roll back, set `TEMPEL_IMAGE` to that previous immutable image reference and redeploy with the same Compose project so the `vault` and `caddy-data` volumes stay intact:
 
 ```sh
-git checkout <previous-known-good-sha>
-docker compose -f compose.staging.yaml up --build --wait
+export TEMPEL_IMAGE=ghcr.io/rinopatrick/tempel@sha256:<previous-known-good-digest>
+docker compose -f compose.staging.yaml up --wait
 ```
 
 Then rerun health and the release probe before reopening traffic. Rollback must not depend on restoring unopened Secrets from a backup: [ADR-0002](adr/0002-unopened-secrets-may-be-lost-with-the-vault.md) accepts disaster loss of unopened Ciphertext, but ordinary rollback should preserve the vault volume. If a future schema change makes the old version incompatible with the vault, replacing the vault with an empty one is a destructive recovery action and requires explicit operator approval.
+
+## Operational logging
+
+Docker json-file logs are bounded in Compose. The canonical Caddy configuration deliberately does not enable access logs because normal URI access logs would record one-time Secret IDs in `/s/<id>` or `/api/secrets/<id>`. If an operator later enables access logs for debugging, those paths must be redacted or excluded before traffic is exposed; application error logs must never include plaintext or Fragment Keys.
