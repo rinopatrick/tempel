@@ -1,14 +1,11 @@
 import { defineConfig } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rmSync } from "node:fs";
 
+// No startup deletion: workers re-execute this config, and unlinking the
+// live SQLite file on Linux would race the server. Fixtures use
+// INSERT OR REPLACE and server-generated IDs, so stale rows are harmless.
 const dbPath = join(tmpdir(), "tempel-playwright-harness.db");
-for (const suffix of ["", "-wal", "-shm"]) {
-  try {
-    rmSync(dbPath + suffix);
-  } catch {}
-}
 
 export default defineConfig({
   testDir: "./e2e",
