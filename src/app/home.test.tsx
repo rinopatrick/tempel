@@ -53,7 +53,7 @@ describe("<Home />", () => {
     render(<Home />);
     const trust = screen.getByRole("heading", {
       level: 2,
-      name: "Server tidak bisa baca rahasia.",
+      name: "Server tidak menerima plaintext atau kunci.",
     });
     expect(trust.parentElement?.className).toMatch(/--tempel-paper/);
     expect(trust.className).toMatch(/--tempel-ink/);

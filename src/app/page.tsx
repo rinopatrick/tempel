@@ -22,11 +22,11 @@ export default function Home() {
       </section>
       <section className="flex min-w-0 flex-col gap-4 overflow-x-clip bg-[var(--tempel-paper)] p-6 md:p-24">
         <h2 className="text-[40px] font-bold text-[var(--tempel-ink)]">
-          Server tidak bisa baca rahasia.
+          Server tidak menerima plaintext atau kunci.
         </h2>
         <p className="text-[17px] text-[var(--tempel-muted)]">
           AES-256-GCM di browser. Kunci di fragment URL. Link hangus atomik di
-          server.
+          server. Berlaku untuk aplikasi terdeploy yang tidak dimodifikasi.
         </p>
       </section>
     </main>
