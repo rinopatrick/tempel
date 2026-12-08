@@ -22,6 +22,31 @@ function base64UrlBytes(value: unknown): number | null {
   }
 }
 
+
+async function readBoundedBody(request: Request): Promise<{ text: string } | { tooLarge: true }> {
+  if (request.body === null) return { text: "" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_CREATE_BODY_BYTES) {
+      await reader.cancel();
+      return { tooLarge: true };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(bytes) };
+}
+
 function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let binary = "";
@@ -53,11 +78,11 @@ export async function POST(request: Request) {
   }
   let body: unknown;
   try {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_CREATE_BODY_BYTES) {
+    const bounded = await readBoundedBody(request);
+    if ("tooLarge" in bounded) {
       return noStoreJson({ error: "payload-too-large" }, { status: 413 });
     }
-    body = JSON.parse(text);
+    body = JSON.parse(bounded.text);
   } catch {
     return noStoreJson({ error: "bad-envelope" }, { status: 400 });
   }

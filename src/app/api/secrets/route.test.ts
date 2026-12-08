@@ -130,4 +130,24 @@ describe("POST /api/secrets", () => {
     expect(storeMock).not.toHaveBeenCalled();
   });
 
+  it("stops reading an oversized streamed body at the create ceiling", async () => {
+    let pulls = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array(1024));
+        if (pulls >= 100) controller.close();
+      },
+    });
+    const res = await POST(new Request("http://localhost/api/secrets", {
+      body: stream,
+      duplex: "half",
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    } as RequestInit & { duplex: "half" }));
+    expect(res.status).toBe(413);
+    expect(pulls).toBeLessThan(40);
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
 });
