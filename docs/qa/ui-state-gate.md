@@ -1,9 +1,10 @@
 # UI state gate
 
 Issue: #50. Spec: #42. Every UI change signs this gate before merge.
-Screenshots are PR evidence. They never enter the repo, and no visual
-harness ships: the component tests already pin each state at the rendered
-seam, so this gate adds proof of how the states look, not another runner.
+Screenshots are review evidence. They never enter the repo. One narrow
+Chromium-only Playwright harness captures them as artifacts so reviewers do
+not repeat mechanical setup; human visual review remains mandatory, and no
+screenshot-diff or pixel-approval gate replaces that judgment.
 
 ## The twelve states
 
@@ -49,8 +50,9 @@ The twelve states come from the running app, driven in a real browser:
 Copy this checklist into the PR body and tick it there. The repo file stays
 unticked; the signed copy lives with the PR it gates.
 
-- [ ] Twelve screenshots attached to the PR, one per state named above
+- [ ] Twelve screenshots reviewed and attached or linked in the PR, one per state named above
 - [ ] `npm test -- --run` green
+- [ ] `npm run test:browser` green
 - [ ] `npx tsc --noEmit` clean
 - [ ] `npm run build` lists `/api/secrets` and `/api/secrets/[id]`
 
@@ -70,5 +72,6 @@ surface, not that the build is stale.
 
 Spec #42 puts screenshot proof in the PR and bans a repo copy. A committed
 image goes stale silently: nothing fails when it stops matching the code.
-A PR attachment dies with the pull request it proves, which is the
-lifetime the proof should have.
+Generated artifacts have the lifetime of the CI run or PR they prove. The
+harness only removes repetitive capture work; the reviewer still decides
+whether the visible states satisfy the design contract.

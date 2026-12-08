@@ -25,3 +25,7 @@ embedded-image*.jpg
 screenshot-glideapps.com-*.png
 fonts/
 images/
+
+# Browser evidence artifacts
+test-results/
+playwright-report/
