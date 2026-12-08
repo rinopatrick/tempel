@@ -9,12 +9,22 @@ to justify its context/cognitive load?
 - A FULL: status quo — CLAUDE.md, docs/agents/*, GLOSSARY.md, docs/adr/*,
   docs/security-acceptance.md, docs/qa/*, docs/design/*.
 - B DOMAIN: only GLOSSARY.md + docs/adr/* survive. No CLAUDE.md, no
-  docs/agents, no spec/qa/design docs.
+  docs/agents, no docs/security-acceptance.md.
 - C MINIMAL: no agent-facing text at all except a 3-line CLAUDE.md naming
   the verify commands (typecheck, unit tests). No glossary, no ADRs, nothing.
 - CONSTANT across all: README.md, SECURITY.md, docs/staging.md,
   docs/deploy-verification.md (human ops baseline every repo has), all code,
   all tests, package.json.
+- AMENDMENT 1 (pre-registered before any replicate run): docs/qa/ui-state-gate.md
+  and docs/design/canvas-tokens.md are ALSO constant across all conditions.
+  Reason: ui-state-gate.test.tsx parses ui-state-gate.md as its executable spec,
+  so the pair is one machine-consumed artifact, not agent-reading prose; deleting
+  the doc would break the control surface in ways orthogonal to the question.
+  canvas-tokens.md is data of the same kind. The varying set is therefore:
+  CLAUDE.md, docs/agents/*, GLOSSARY.md, docs/adr/*, docs/security-acceptance.md.
+- AMENDMENT 2: the seeded base tree is built from origin/master 9ca7648 (the
+  hardened master), verified empirically; an earlier construction attempt using
+  the stale local master ref was discarded before any replicate ran.
 
 ## Seeded task baseline (identical across conditions)
 One synthetic commit applied to every eval tree, never to master: naive
