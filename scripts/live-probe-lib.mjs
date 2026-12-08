@@ -8,7 +8,6 @@ const INVALID_ENVELOPE_BODY = JSON.stringify({ ciphertext: "!", iv: "AAAAAAAAAAA
 
 const EXPECTED_CSP = {
   "default-src": "'self'",
-  "script-src": "'self' 'unsafe-inline'",
   "style-src": "'self' 'unsafe-inline'",
   "img-src": "'self' data: blob:",
   "font-src": "'self'",
@@ -330,16 +329,25 @@ export async function runLiveProbe({
     const h = res.headers;
     const csp = parseCsp(h.get("content-security-policy") ?? "");
     const wrong = Object.keys({ ...EXPECTED_CSP, ...csp }).filter(
-      (directive) => csp[directive] !== EXPECTED_CSP[directive],
+      (directive) => EXPECTED_CSP[directive] !== undefined && csp[directive] !== EXPECTED_CSP[directive],
     );
+    const extra = Object.keys(csp).filter((directive) => EXPECTED_CSP[directive] === undefined && directive !== "script-src");
+    const script = csp["script-src"] ?? "";
+    const nonceMatch = script.match(/^'self' 'nonce-([A-Za-z0-9+/=]+)' 'strict-dynamic'( 'unsafe-eval')?$/);
+    const scriptValid = Boolean(nonceMatch) && !script.includes("'unsafe-eval'");
+    const expectsNoindex = path.startsWith("/s/") || path.startsWith("/api/");
     check(
       `security headers ${path}`,
-      wrong.length === 0 &&
+      wrong.length === 0 && extra.length === 0 && scriptValid &&
         h.get("x-frame-options") === "DENY" &&
         h.get("x-content-type-options") === "nosniff" &&
         h.get("referrer-policy") === "no-referrer" &&
+        h.get("permissions-policy")?.includes("camera=()") &&
+        h.get("cross-origin-opener-policy") === "same-origin" &&
+        h.get("cross-origin-resource-policy") === "same-origin" &&
+        (!expectsNoindex || (h.get("x-robots-tag") ?? "").includes("noindex")) &&
         !h.has("x-powered-by"),
-      `csp-wrong=${JSON.stringify(wrong.map((directive) => `${directive}: ${csp[directive] ?? "(missing)"}`))} xfo=${h.get("x-frame-options")} xcto=${h.get("x-content-type-options")} referrer=${h.get("referrer-policy")} powered-by=${h.get("x-powered-by")}`,
+      `csp-wrong=${JSON.stringify([...wrong, ...extra].map((directive) => `${directive}: ${csp[directive] ?? "(missing)"}`))} script=${script} xfo=${h.get("x-frame-options")} xcto=${h.get("x-content-type-options")} referrer=${h.get("referrer-policy")} powered-by=${h.get("x-powered-by")}`,
     );
   }
 

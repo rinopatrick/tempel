@@ -10,19 +10,6 @@ const { pathToRegexp } = createRequire(import.meta.url)(
 const REVEAL_PATH = `/s/${"a".repeat(22)}`;
 const ROUTES = ["/", REVEAL_PATH, "/api/secrets", "/api/health"];
 
-const BASE_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "object-src 'none'",
-];
-
 async function headersFor(path: string): Promise<Record<string, string>> {
   const rules = (await nextConfig.headers?.()) ?? [];
   const out: Record<string, string> = {};
@@ -57,27 +44,10 @@ describe("security headers (#70)", () => {
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("no-referrer");
-    expect(headers["content-security-policy"]).toBeDefined();
+    expect(headers["permissions-policy"]).toContain("camera=()");
+    expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(headers["cross-origin-resource-policy"]).toBe("same-origin");
+    expect(headers["content-security-policy"]).toBeUndefined();
   });
 
-  it.each(ROUTES)("sends the production CSP on %s", async (path) => {
-    vi.stubEnv("NODE_ENV", "production");
-    const csp = (await headersFor(path))["content-security-policy"] ?? "";
-    const got = directives(csp);
-    for (const want of BASE_CSP) {
-      expect(got.get(want.split(" ")[0])).toBe(want);
-    }
-    expect(csp).not.toContain("'unsafe-eval'");
-  });
-
-  it("allows eval only outside production for the dev runtime", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const csp = (await headersFor("/"))["content-security-policy"] ?? "";
-    expect(directives(csp).get("script-src")).toBe(
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-    );
-    expect(directives(csp).get("frame-ancestors")).toBe(
-      "frame-ancestors 'none'",
-    );
-  });
 });

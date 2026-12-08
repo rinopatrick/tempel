@@ -18,6 +18,8 @@ const mono = IBM_Plex_Mono({
   fallback: ["monospace"],
 });
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Tempel — Kirim rahasia. Link hangus sekali buka.",
   description:
