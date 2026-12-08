@@ -68,13 +68,13 @@ describe("size scale lock (#62)", () => {
       "text-[13px]",
     );
     expect(composer).toMatch(/break-all font-mono text-\[13px\][^>]*>\{link\}/);
-    expect(composer).toMatch(/text-\[13px\][^>]*>\s*\{copied \?/);
+    expect(composer).toMatch(/text-\[13px\][^>]*>\s*\{copyFeedback.copied \?/);
   });
 
   it("pins revealed Secret panel text at 15px and local-decrypt note at 13px", () => {
     const reveal = readFileSync("src/app/s/reveal-view.tsx", "utf8");
     expect(reveal).toMatch(
-      /break-all font-mono text-\[15px\][^>]*>\s*\{state\.secret\}/,
+      /break-all font-mono[^>]*text-\[15px\][^>]*>\s*\{state\.secret\}/,
     );
     expect(reveal).toMatch(/text-\[13px\][^>]*>\s*Didekripsi lokal/);
   });

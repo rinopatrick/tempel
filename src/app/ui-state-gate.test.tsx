@@ -250,7 +250,7 @@ describe("UI state gate against the rendered states (#42)", () => {
       "failed",
     ]);
     expect(GATE).toMatch(/^## The twelve states$/m);
-    expect(GATE).toMatch(/one screenshot per state — twelve in total/);
+    expect(GATE).toMatch(/01-composer-idle\.png[\s\S]*12-reveal-failed\.png/);
   });
 
   it("covers every status the reveal view can reach", () => {
