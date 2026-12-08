@@ -114,23 +114,53 @@ describe("rate limit", () => {
     expect(clientIp(req)).toBe("5.5.5.5");
   });
 
-  it("prefers CF-Connecting-IP over a spoofed forwarded chain", () => {
+  it("ignores CF-Connecting-IP when the trusted chain exists", () => {
     const req = new Request("http://localhost/api/secrets", {
       headers: {
         "cf-connecting-ip": "1.2.3.4",
         "x-forwarded-for": "9.9.9.9, 5.5.5.5",
       },
     });
-    expect(clientIp(req)).toBe("1.2.3.4");
+    expect(clientIp(req)).toBe("9.9.9.9");
   });
 
-  it("ignores a spoofed outer proxy entry on Vercel", () => {
+  it("ignores a Vercel header when the trusted chain exists", () => {
     const req = new Request("http://localhost/api/secrets", {
       headers: {
         "x-vercel-forwarded-for": "1.2.3.4",
         "x-forwarded-for": "9.9.9.9, 10.0.0.1",
       },
     });
-    expect(clientIp(req)).toBe("1.2.3.4");
+    expect(clientIp(req)).toBe("9.9.9.9");
   });
+  it("trusts only the proxy-owned forwarded header", () => {
+    const req = new Request("http://localhost/api/secrets", {
+      headers: {
+        "cf-connecting-ip": "1.2.3.4",
+        "x-real-ip": "2.3.4.5",
+        "x-vercel-forwarded-for": "3.4.5.6",
+        "x-forwarded-for": "5.5.5.5, 6.6.6.6",
+      },
+    });
+    expect(clientIp(req)).toBe("5.5.5.5");
+  });
+
+  it("shares one unknown bucket when the trusted header is absent", () => {
+    const req = new Request("http://localhost/api/secrets", {
+      headers: { "cf-connecting-ip": "1.2.3.4" },
+    });
+    expect(clientIp(req)).toBe("unknown");
+  });
+
+  it("buckets IPv6 addresses by /64", () => {
+    const a = new Request("http://localhost/api/secrets", {
+      headers: { "x-forwarded-for": "2001:db8:abcd:1234:1:2:3:4" },
+    });
+    const b = new Request("http://localhost/api/secrets", {
+      headers: { "x-forwarded-for": "2001:db8:abcd:1234:ffff:ffff:ffff:ffff" },
+    });
+    expect(clientIp(a)).toBe("2001:db8:abcd:1234::/64");
+    expect(clientIp(b)).toBe(clientIp(a));
+  });
+
 });

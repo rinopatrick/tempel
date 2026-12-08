@@ -81,24 +81,47 @@ export function checkRateLimit(
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+function ipv4Valid(ip: string): boolean {
+  const parts = ip.split(".");
+  return parts.length === 4 && parts.every((part) => {
+    if (!/^\d{1,3}$/.test(part) || (part.length > 1 && part.startsWith("0"))) return false;
+    return Number(part) <= 255;
+  });
+}
+
+function ipv6Parts(ip: string): string[] | null {
+  let value = ip.split("%")[0].toLowerCase();
+  const tail = value.match(/:(\d+\.\d+\.\d+\.\d+)$/);
+  if (tail) {
+    if (!ipv4Valid(tail[1])) return null;
+    const nums = tail[1].split(".").map(Number);
+    value = value.slice(0, -tail[1].length) +
+      ((nums[0] << 8) | nums[1]).toString(16) + ":" +
+      ((nums[2] << 8) | nums[3]).toString(16);
+  }
+  const sides = value.split("::");
+  if (sides.length > 2) return null;
+  const left = sides[0] === "" ? [] : sides[0].split(":");
+  const right = sides.length === 1 || sides[1] === "" ? [] : sides[1].split(":");
+  const parts = sides.length === 1
+    ? left
+    : [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  if (parts.length !== 8) return null;
+  return parts.every((part) => /^[0-9a-f]{1,4}$/.test(part)) ? parts : null;
+}
+
+function clientIdentity(ip: string): string | null {
+  if (ipv4Valid(ip)) return ip;
+  const parts = ipv6Parts(ip);
+  return parts === null ? null : `${parts.slice(0, 4).join(":")}::/64`;
+}
+
 export function clientIp(request: Request): string {
-  const cloudflare = request.headers.get("cf-connecting-ip");
-  if (cloudflare !== null && cloudflare.trim().length > 0) {
-    return cloudflare.trim();
-  }
-  const vercel = request.headers.get("x-vercel-forwarded-for");
-  if (vercel !== null) {
-    const first = vercel.split(",")[0].trim();
-    if (first.length > 0) return first;
-  }
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded !== null) {
-    const first = forwarded.split(",")[0].trim();
-    if (first.length > 0) return first;
-  }
-  const real = request.headers.get("x-real-ip");
-  if (real !== null && real.trim().length > 0) return real.trim();
-  return "unknown";
+  if (forwarded === null) return "unknown";
+  const first = forwarded.split(",")[0].trim();
+  if (first.length === 0) return "unknown";
+  return clientIdentity(first) ?? "unknown";
 }
 
 // Test seam: drop all in-process buckets between cases.
