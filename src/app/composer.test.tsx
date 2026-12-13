@@ -272,6 +272,50 @@ describe("<Composer />", () => {
     expect(input.value).toBe("");
   });
 
+  it("warns that link holders can test password guesses offline", () => {
+    render(<Composer />);
+
+    expect(screen.getByText(/menguji\s+tebakan offline/i)).not.toBeNull();
+    expect(screen.getByText(/tanpa membakar link/i)).not.toBeNull();
+  });
+
+  it("passes an optional password to local creation and clears it after success", async () => {
+    const user = userEvent.setup();
+    createShareLinkMock.mockResolvedValue(`https://tempel.test/s/server-id-1#${"A".repeat(43)}`);
+    render(<Composer />);
+
+    const passwordInput = screen.getByLabelText(/password tambahan/i) as HTMLInputElement;
+    expect(passwordInput.getAttribute("type")).toBe("password");
+    await user.type(screen.getByRole("textbox", { name: "Secret" }), "db-prod-9f2k");
+    await user.type(passwordInput, "correct horse battery staple");
+    await user.click(screen.getByRole("button", { name: /buat link/i }));
+
+    await screen.findByText(/https:\/\/tempel\.test\/s\/server-id-1#/);
+    expect(createShareLinkMock).toHaveBeenCalledWith({
+      origin: window.location.origin,
+      secret: "db-prod-9f2k",
+      ttlSeconds: 3600,
+      password: "correct horse battery staple",
+    });
+    expect(passwordInput.value).toBe("");
+  });
+
+  it("omits the password argument when the optional password is blank", async () => {
+    const user = userEvent.setup();
+    createShareLinkMock.mockResolvedValue(`https://tempel.test/s/server-id-1#${"A".repeat(43)}`);
+    render(<Composer />);
+
+    await user.type(screen.getByRole("textbox", { name: "Secret" }), "db-prod-9f2k");
+    await user.click(screen.getByRole("button", { name: /buat link/i }));
+
+    await screen.findByText(/https:\/\/tempel\.test\/s\/server-id-1#/);
+    expect(createShareLinkMock).toHaveBeenCalledWith({
+      origin: window.location.origin,
+      secret: "db-prod-9f2k",
+      ttlSeconds: 3600,
+    });
+  });
+
   it("keeps browser text assistants off the secret input", () => {
     render(<Composer />);
     const input = screen.getByRole("textbox", { name: "Secret" });

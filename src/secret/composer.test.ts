@@ -96,4 +96,54 @@ describe("createShareLink", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("uses the password only for local encryption and posts envelope-only", async () => {
+    const key = `p${"A".repeat(102)}` as FragmentKey;
+    encryptMock.mockResolvedValue({
+      envelope: { ciphertext: "Y2k=", iv: "aXY=" },
+      key,
+    });
+
+    const link = await createShareLink({
+      origin: "https://tempel.test",
+      secret: "db-prod-9f2k",
+      ttlSeconds: 3600,
+      password: "correct horse battery staple",
+    });
+
+    expect(link).toBe(`https://tempel.test/s/server-id-1#${key}`);
+    expect(encryptMock).toHaveBeenCalledWith(
+      "db-prod-9f2k",
+      "correct horse battery staple",
+    );
+    const sent = JSON.parse(
+      (vi.mocked(fetch).mock.calls[0][1]?.body as string) ?? "{}",
+    );
+    expect(sent).toEqual({
+      ciphertext: "Y2k=",
+      iv: "aXY=",
+      ttlSeconds: 3600,
+    });
+    expect(sent).not.toHaveProperty("password");
+    expect(sent).not.toHaveProperty("passwordHash");
+    expect(sent).not.toHaveProperty("wrappedKey");
+    expect(sent).not.toHaveProperty("key");
+    expect(sent).not.toHaveProperty("plaintext");
+  });
+
+  it("treats an empty password as no password", async () => {
+    encryptMock.mockResolvedValue({
+      envelope: { ciphertext: "Y2k=", iv: "aXY=" },
+      key: "A".repeat(43) as FragmentKey,
+    });
+
+    await createShareLink({
+      origin: "https://tempel.test",
+      secret: "db-prod-9f2k",
+      ttlSeconds: 3600,
+      password: "",
+    });
+
+    expect(encryptMock).toHaveBeenCalledWith("db-prod-9f2k");
+  });
+
 });

@@ -8,6 +8,7 @@ const COPY_FAILED = "Penyalinan gagal. Salin link secara manual.";
 
 export default function Composer() {
   const [secret, setSecret] = useState("");
+  const [password, setPassword] = useState("");
   const [ttlSeconds, setTtlSeconds] = useState<number>(TTL_OPTIONS[0].seconds);
   const [link, setLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,9 +25,11 @@ export default function Composer() {
         origin: window.location.origin,
         secret,
         ttlSeconds,
+        ...(password.length > 0 ? { password } : {}),
       });
       setLink(shareLink);
       setSecret("");
+      setPassword("");
     } catch (err) {
       setLink(null);
       setError(
@@ -64,6 +67,28 @@ export default function Composer() {
           autoCorrect="off"
           className="w-full bg-transparent font-mono text-[13px] text-[var(--tempel-ink)] placeholder:text-[var(--tempel-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
         />
+        <div className="flex flex-col gap-2">
+          <label htmlFor="tempel-secret-password" className="font-mono text-[13px] text-[var(--tempel-muted)]">
+            Password tambahan (opsional)
+          </label>
+          <input
+            id="tempel-secret-password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Kosongkan jika tidak perlu password"
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            className="w-full bg-[var(--tempel-white)] px-3 py-2 font-mono text-[13px] text-[var(--tempel-ink)] placeholder:text-[var(--tempel-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
+          />
+          <p className="font-mono text-[13px] text-[var(--tempel-muted)]">
+            Password tidak pernah dikirim ke server. Kirim lewat kanal terpisah.
+            Gunakan password kuat: siapa pun yang memiliki link bisa menguji
+            tebakan offline tanpa membakar link.
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="tempel-ttl" className="sr-only">
             Kedaluwarsa

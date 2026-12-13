@@ -25,8 +25,9 @@ export default function Home() {
           Server tidak menerima plaintext atau kunci.
         </h2>
         <p className="text-[17px] text-[var(--tempel-muted)]">
-          AES-256-GCM di browser. Kunci di fragment URL. Link hangus atomik di
-          server. Berlaku untuk aplikasi terdeploy yang tidak dimodifikasi.
+          AES-256-GCM di browser. Kunci di fragment URL. Password opsional hanya
+          membungkus kunci secara lokal. Link hangus atomik di server. Berlaku
+          untuk aplikasi terdeploy yang tidak dimodifikasi.
         </p>
       </section>
     </main>

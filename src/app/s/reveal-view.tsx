@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  fragmentRequiresPassword,
   RevealBurnedError,
   RevealExpiredError,
   revealSecret,
   RevealNetworkError,
+  RevealPasswordError,
+  RevealPasswordRequiredError,
   RevealUnavailableError,
 } from "@/secret/reveal";
 import { useCopyFeedback } from "../use-copy-feedback";
@@ -20,6 +23,7 @@ export type RevealState =
   | { status: "failed"; message: string; retry?: boolean };
 
 function fragmentKey(): string {
+  if (typeof window === "undefined") return "";
   return window.location.hash.startsWith("#")
     ? window.location.hash.slice(1)
     : "";
@@ -28,22 +32,58 @@ function fragmentKey(): string {
 export function RevealView({ id }: { id: string }) {
   const attemptedRef = useRef(false);
   const copyFeedback = useCopyFeedback();
-  const [state, setState] = useState<RevealState>(() => {
-    if (typeof window !== "undefined" && fragmentKey().length === 0) {
-      return { status: "failed", message: "Link tidak valid." };
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [fragment, setFragment] = useState<string | null>(null);
+  const passwordRequired =
+    fragment !== null && fragmentRequiresPassword(fragment);
+  const [state, setState] = useState<RevealState>({ status: "idle" });
+
+  useEffect(() => {
+    function readFragment() {
+      const value = fragmentKey();
+      setFragment(value);
+      if (value.length === 0) {
+        setState((current) =>
+          current.status === "idle"
+            ? { status: "failed", message: "Link tidak valid." }
+            : current,
+        );
+      }
     }
-    return { status: "idle" };
-  });
+    readFragment();
+    window.addEventListener("hashchange", readFragment);
+    return () => window.removeEventListener("hashchange", readFragment);
+  }, []);
 
   async function onReveal() {
     if (state.status === "loading" || state.status === "done") return;
     if (attemptedRef.current) return;
+    const needsPassword = fragmentRequiresPassword(fragmentKey());
+    if (needsPassword && password.length === 0) {
+      setPasswordError("Password wajib diisi.");
+      return;
+    }
     attemptedRef.current = true;
+    setPasswordError(null);
     setState({ status: "loading" });
     try {
-      const secret = await revealSecret({ id, key: fragmentKey() });
+      const input = needsPassword
+        ? { id, key: fragmentKey(), password }
+        : { id, key: fragmentKey() };
+      const secret = await revealSecret(input);
+      setPassword("");
       setState({ status: "done", secret });
     } catch (err) {
+      if (
+        err instanceof RevealPasswordError ||
+        err instanceof RevealPasswordRequiredError
+      ) {
+        attemptedRef.current = false;
+        setPasswordError(err.message);
+        setState({ status: "idle" });
+        return;
+      }
       if (err instanceof RevealNetworkError) {
         attemptedRef.current = false;
       }
@@ -168,8 +208,49 @@ export function RevealView({ id }: { id: string }) {
         Seseorang mengirim rahasia untukmu.
       </h1>
       <p className="text-[17px] text-[var(--tempel-muted)]">
-        Klik tombol untuk tampilkan. Server hapus link saat itu juga.
+        {passwordRequired
+          ? "Link ini diproteksi password. Masukkan password, lalu klik tombol untuk tampilkan. Server hapus link saat itu juga."
+          : "Klik tombol untuk tampilkan. Server hapus link saat itu juga."}
       </p>
+      {passwordRequired ? (
+        <div className="flex max-w-xl flex-col gap-2 bg-[var(--tempel-paper)] p-5">
+          <label
+            htmlFor="tempel-reveal-password"
+            className="font-mono text-[13px] font-bold text-[var(--tempel-ink)]"
+          >
+            Password
+          </label>
+          <input
+            id="tempel-reveal-password"
+            type="password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setPasswordError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void onReveal();
+              }
+            }}
+            disabled={state.status === "loading"}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            className="w-full bg-[var(--tempel-white)] px-3 py-2 font-mono text-[13px] text-[var(--tempel-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tempel-signal)]"
+          />
+          <p className="font-mono text-[13px] text-[var(--tempel-muted)]">
+            Password dicek lokal dan tidak dikirim ke server. Password salah tidak membakar link.
+          </p>
+          {passwordError !== null ? (
+            <p role="alert" className="text-[13px] text-[var(--tempel-ink)]">
+              {passwordError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={onReveal}

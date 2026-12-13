@@ -4,15 +4,17 @@
 
 Send a secret. The link burns on first open.
 
-Tempel shares passwords and API keys through links that work once. Your browser encrypts the secret with AES-256-GCM before it leaves your machine. The server stores only ciphertext. The key travels in the URL fragment, and browsers never send fragments to servers. Under the unmodified deployed application, the server never receives your plaintext secret or key. The create endpoint rejects any body that contains `key` or `plaintext`, so plaintext has no intended path to the server. This does not protect against a malicious or compromised server serving altered JavaScript.
+Tempel shares passwords and API keys through links that work once. Your browser encrypts the secret with AES-256-GCM before it leaves your machine. The server stores only ciphertext. The key travels in the URL fragment, and browsers never send fragments to servers. If you set the optional password, the browser uses PBKDF2-HMAC-SHA-256 (600,000 iterations) and AES-GCM to wrap that key before placing the wrapped-key payload in the fragment; the password itself never leaves the browser. Under the unmodified deployed application, the server never receives your plaintext secret, key, password, or password-derived material. The create endpoint allowlists only the envelope fields and explicitly rejects bodies containing `key`, `plaintext`, or recognized password-material fields, so neither plaintext nor password material has an intended path to the server. This does not protect against a malicious or compromised server serving altered JavaScript.
 
 ## How a secret flows
 
-1. You type a secret and pick an expiry of 1, 6, or 24 hours.
-2. The browser encrypts it and POSTs `{ ciphertext, iv, ttlSeconds }` to `/api/secrets`. The server answers `201 { id }`.
-3. The browser builds `${origin}/s/${id}#${key}` and shows the link. Copy it and send it through any channel.
-4. The recipient opens the link. The page fetches `/api/secrets/${id}` and decrypts the answer locally with the fragment key.
+1. You type a secret, optionally set an additional password, and pick an expiry of 1, 6, or 24 hours.
+2. The browser encrypts the secret and POSTs `{ ciphertext, iv, ttlSeconds }` to `/api/secrets`; the shape is unchanged with or without a password. The server answers `201 { id }`.
+3. The browser builds `${origin}/s/${id}#${key}` and shows the link. Without a password the fragment is the raw content key; with a password it is a versioned payload containing only the random salt, wrapping IV, and password-wrapped content key. Copy the link and send it through any channel; send the password separately.
+4. The recipient opens the link. For a protected link, the browser first checks the password locally by unwrapping the fragment payload. A wrong password fails before any network request, so it does not burn the secret. Only after the key is unlocked does the page fetch `/api/secrets/${id}` and decrypt the answer locally.
 5. The first read burns the server row in one atomic step. The next open gets `410 { error: "gone", reason: "burned" }`. A link left unopened past its TTL gets `410` with reason `"expired"`.
+
+Password protection still requires a strong password. Anyone possessing the full link can test password guesses offline against the wrapped-key payload without fetching or burning the envelope. This is inherent to the retryable wrong-password-does-not-burn design, so use a high-entropy password and send it separately.
 
 Every secret runs `created → viewable → burned`, or `created → expired`. `burned` and `expired` are terminal lifecycle states; a later bounded purge can remove their tombstones, after which the same ID is unknown and returns `404` rather than `410`.
 
@@ -22,7 +24,7 @@ On each new store, SQLite clears a batch of expired envelopes and removes a batc
 
 Each IP gets 10 creates and 60 reveals per minute. Past the cap the API answers `429` with a `Retry-After` header. The canonical proxy owns `x-forwarded-for`; the app ignores other platform client-IP headers even if they arrive. IPv6 clients share one `/64` budget. Run behind the canonical TLS proxy in `deploy/`; it owns `x-forwarded-for` and strips client-supplied forwarding headers.
 
-Create accepts only an `application/json` envelope. The browser rejects plaintext over 16 KiB before encryption; the server independently bounds the streamed body at 32 KiB, requires canonical unpadded base64url, and requires the AES-GCM IV to decode to exactly 12 bytes.
+Create accepts only an `application/json` envelope whose object fields are limited to `ciphertext`, `iv`, and optional `ttlSeconds`. The browser rejects plaintext over 16 KiB before encryption; the server independently bounds the streamed body at 32 KiB, requires canonical unpadded base64url, and requires the AES-GCM IV to decode to exactly 12 bytes.
 
 ## Run it locally
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach } from "vitest";
 import type { FragmentKey } from "./crypto";
 
 vi.mock("./crypto", async (importOriginal) => {
@@ -6,10 +6,12 @@ vi.mock("./crypto", async (importOriginal) => {
   return { ...actual, decryptSecret: vi.fn() };
 });
 
-import { decryptSecret } from "./crypto";
+import { decryptSecret, encryptSecret } from "./crypto";
 import {
   RevealBurnedError,
   RevealExpiredError,
+  RevealPasswordError,
+  RevealPasswordRequiredError,
   revealSecret,
 } from "./reveal";
 
@@ -24,6 +26,15 @@ function jsonResponse(body: unknown, status: number): Response {
 }
 
 describe("revealSecret", () => {
+  let protectedFixture: Awaited<ReturnType<typeof encryptSecret>>;
+
+  beforeAll(async () => {
+    protectedFixture = await encryptSecret(
+      "db-prod-9f2k",
+      "correct horse battery staple",
+    );
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     decryptMock.mockResolvedValue("db-prod-9f2k");
@@ -119,5 +130,53 @@ describe("revealSecret", () => {
     );
     await expect(revealSecret({ id: "abc_123", key: KEY })).rejects.toThrow();
     expect(decryptMock).not.toHaveBeenCalled();
+  });
+
+  it("requires a password for a protected fragment before any network use", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}, 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      revealSecret({ id: "abc_123", key: protectedFixture.key }),
+    ).rejects.toThrow(RevealPasswordRequiredError);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(decryptMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a wrong password locally without burning the server envelope", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}, 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      revealSecret({
+        id: "abc_123",
+        key: protectedFixture.key,
+        password: "wrong password",
+      }),
+    ).rejects.toThrow(RevealPasswordError);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(decryptMock).not.toHaveBeenCalled();
+  });
+
+  it("unwraps a correct password locally, then fetches and decrypts the envelope", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(protectedFixture.envelope, 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const secret = await revealSecret({
+      id: "abc_123",
+      key: protectedFixture.key,
+      password: "correct horse battery staple",
+    });
+
+    expect(secret).toBe("db-prod-9f2k");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/secrets/abc_123", {
+      cache: "no-store",
+    });
+    expect(decryptMock).toHaveBeenCalledTimes(1);
+    expect(decryptMock).toHaveBeenCalledWith(
+      protectedFixture.envelope,
+      expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    );
   });
 });

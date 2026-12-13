@@ -13,9 +13,9 @@ Use GitHub Private Vulnerability Reporting for this repository:
 3. Choose **Report a vulnerability**.
 
 Include the affected commit or deployment, reproduction steps, impact, and
-whether plaintext, fragment keys, ciphertext, rate limiting, deployment
-configuration, or browser behavior is affected. Do not include a real Secret
-value in the report.
+whether plaintext, fragment keys, protection passwords, ciphertext, rate
+limiting, deployment configuration, or browser behavior is affected. Do not
+include a real Secret value in the report.
 
 The maintainer uses the private advisory thread to coordinate investigation,
 fix validation, disclosure timing, and credit.
@@ -23,11 +23,19 @@ fix validation, disclosure timing, and credit.
 ## Scope notes
 
 Tempel's zero-server-knowledge claim applies to the unmodified deployed
-application: the server is designed never to receive plaintext or the fragment
-key. A compromised server or supply chain that maliciously changes the served
-JavaScript is outside what client-side encryption alone can prevent; reports
-about reducing that supply-chain or deployment risk are still welcome.
+application: the server is designed never to receive plaintext, the fragment
+key, an optional protection password, or password-derived material that can
+unlock a stored envelope. A compromised server or supply chain that maliciously
+changes the served JavaScript is outside what client-side encryption alone can
+prevent; reports about reducing that supply-chain or deployment risk are still
+welcome.
 
-Operational mistakes that expose plaintext, fragment keys, full secret-bearing
-URLs, or deployment credentials are security incidents and should be reported
-privately as well.
+Password protection cannot prevent offline guessing by someone who already
+possesses the full secret-bearing link: the fragment carries enough wrapped-key
+material to test guesses without contacting or burning the server envelope.
+That is inherent to allowing recipients to retry a wrong password locally
+without a burn, so protection passwords need high entropy.
+
+Operational mistakes that expose plaintext, fragment keys, protection
+passwords, full secret-bearing URLs, or deployment credentials are security
+incidents and should be reported privately as well.

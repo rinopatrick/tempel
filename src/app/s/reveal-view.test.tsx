@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FragmentKey } from "@/secret/crypto";
+import { bytesToBase64Url } from "@/secret/base64";
 
 vi.mock("@/secret/reveal", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/secret/reveal")>();
@@ -13,11 +14,15 @@ import {
   RevealBurnedError,
   RevealExpiredError,
   RevealNetworkError,
+  RevealPasswordError,
 } from "@/secret/reveal";
 import { RevealView } from "./reveal-view";
 
 const revealMock = vi.mocked(revealSecret);
 const KEY = "A".repeat(43);
+const protectedFragmentBytes = new Uint8Array(77);
+protectedFragmentBytes[0] = 1;
+const PROTECTED_KEY = bytesToBase64Url(protectedFragmentBytes);
 
 function setFragmentKey(key: string): void {
   window.location.hash = key === "" ? "" : `#${key}`;
@@ -42,10 +47,100 @@ describe("<RevealView />", () => {
     expect(
       screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
     ).not.toBeNull();
+    expect(screen.queryByLabelText(/^password$/i)).toBeNull();
     expect(revealMock).not.toHaveBeenCalled();
     const eyebrow = screen.getByText(/link sekali buka/i);
     expect(eyebrow.className).toMatch(/--tempel-warn/);
     expect(container.querySelector("h1")?.className).toMatch(/--tempel-ink/);
+  });
+
+  it("requires the password field for a password-protected link", async () => {
+    const user = userEvent.setup();
+    setFragmentKey(PROTECTED_KEY);
+    render(<RevealView id="abc_123" />);
+
+    expect(screen.getByLabelText(/^password$/i)).not.toBeNull();
+    expect(screen.getByText(/link ini diproteksi password/i)).not.toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Password wajib diisi.");
+    expect(revealMock).not.toHaveBeenCalled();
+  });
+
+  it("passes the entered password to the local reveal flow", async () => {
+    const user = userEvent.setup();
+    setFragmentKey(PROTECTED_KEY);
+    revealMock.mockResolvedValue("db-prod-9f2k");
+    render(<RevealView id="abc_123" />);
+
+    await user.type(screen.getByLabelText(/^password$/i), "correct horse battery staple");
+    await user.click(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    );
+
+    expect(await screen.findByText("db-prod-9f2k")).not.toBeNull();
+    expect(revealMock).toHaveBeenCalledWith({
+      id: "abc_123",
+      key: PROTECTED_KEY,
+      password: "correct horse battery staple",
+    });
+  });
+
+  it("submits a protected reveal when Enter is pressed in the password field", async () => {
+    const user = userEvent.setup();
+    setFragmentKey(PROTECTED_KEY);
+    revealMock.mockResolvedValue("db-prod-9f2k");
+    render(<RevealView id="abc_123" />);
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      "correct horse battery staple{enter}",
+    );
+
+    expect(await screen.findByText("db-prod-9f2k")).not.toBeNull();
+    expect(revealMock).toHaveBeenCalledWith({
+      id: "abc_123",
+      key: PROTECTED_KEY,
+      password: "correct horse battery staple",
+    });
+  });
+
+  it("keeps the prompt after a wrong password and allows a correction", async () => {
+    const user = userEvent.setup();
+    setFragmentKey(PROTECTED_KEY);
+    revealMock
+      .mockRejectedValueOnce(new RevealPasswordError())
+      .mockResolvedValueOnce("db-prod-9f2k");
+    render(<RevealView id="abc_123" />);
+
+    await user.type(screen.getByLabelText(/^password$/i), "wrong password");
+    await user.click(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Password salah atau link tidak valid.",
+    );
+    expect(screen.getByLabelText(/^password$/i)).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    ).not.toBeNull();
+
+    await user.clear(screen.getByLabelText(/^password$/i));
+    await user.type(screen.getByLabelText(/^password$/i), "correct horse battery staple");
+    await user.click(
+      screen.getByRole("button", { name: /tampilkan dan hapus link/i }),
+    );
+
+    expect(await screen.findByText("db-prod-9f2k")).not.toBeNull();
+    expect(revealMock).toHaveBeenCalledTimes(2);
+    expect(revealMock).toHaveBeenNthCalledWith(2, {
+      id: "abc_123",
+      key: PROTECTED_KEY,
+      password: "correct horse battery staple",
+    });
   });
 
   it("fetches exactly once on click and shows the secret plus the burned notice", async () => {
