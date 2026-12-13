@@ -12,12 +12,14 @@ export interface CreateShareLinkInput {
   origin: string;
   secret: string;
   ttlSeconds: number;
+  password?: string;
 }
 
 export async function createShareLink({
   origin,
   secret,
   ttlSeconds,
+  password,
 }: CreateShareLinkInput): Promise<string> {
   if (secret.trim().length === 0) {
     throw new Error("Secret tidak boleh kosong.");
@@ -25,7 +27,10 @@ export async function createShareLink({
   if (new TextEncoder().encode(secret).length > MAX_SECRET_PLAINTEXT_BYTES) {
     throw new Error("Secret tidak boleh lebih dari 16 KiB.");
   }
-  const sealed = await encryptSecret(secret);
+  const sealed =
+    password !== undefined && password.length > 0
+      ? await encryptSecret(secret, password)
+      : await encryptSecret(secret);
   const res = await fetch(`${origin}/api/secrets`, {
     body: JSON.stringify({
       ciphertext: sealed.envelope.ciphertext,

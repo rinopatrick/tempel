@@ -65,6 +65,38 @@ describe("POST /api/secrets", () => {
     expect(storeMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "password",
+    "passwordHash",
+    "passwordVerifier",
+    "wrappedKey",
+    "keySalt",
+  ])("rejects password material field %s with 400 key-rejected", async (field) => {
+    const res = await POST(
+      jsonRequest({
+        ciphertext: "Y2k",
+        iv: "AAAAAAAAAAAAAAAA",
+        [field]: "secret-material",
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "key-rejected" });
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown envelope fields so unanticipated password material has no schema path", async () => {
+    const res = await POST(
+      jsonRequest({
+        ciphertext: "Y2k",
+        iv: "AAAAAAAAAAAAAAAA",
+        passphrase: "secret-material",
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "bad-envelope" });
+    expect(storeMock).not.toHaveBeenCalled();
+  });
+
   it("rejects bad base64 with 400", async () => {
     const res = await POST(jsonRequest({ ciphertext: "!!!", iv: "AAAAAAAAAAAAAAAA" }));
     expect(res.status).toBe(400);

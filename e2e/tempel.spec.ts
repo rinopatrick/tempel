@@ -11,9 +11,12 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
 }
 
-async function createLink(page: Page, secret = "browser-secret") {
+async function createLink(page: Page, secret = "browser-secret", password?: string) {
   await page.goto("/");
   await page.getByRole("textbox", { name: "Secret" }).fill(secret);
+  if (password !== undefined) {
+    await page.getByLabel(/password tambahan/i).fill(password);
+  }
   await page.getByRole("button", { name: /buat link/i }).click();
   const linkText = await page.locator("p").filter({ hasText: "/s/" }).first().textContent();
   expect(linkText).toContain("/s/");
@@ -46,6 +49,30 @@ test("browser encrypts, reveals, copies exactly, and burns", async ({ page }) =>
   expect(await page.evaluate(() => (window as Window & { copiedText?: string }).copiedText)).toBe(MULTILINE_SECRET);
 
   await page.reload();
+  await page.getByRole("button", { name: /tampilkan dan hapus link/i }).click();
+  await expect(page.getByRole("heading", { name: /link sudah hangus/i })).toBeVisible();
+});
+
+test("password-protected secrets require the password and wrong attempts do not burn", async ({ page }) => {
+  const secret = "password-protected-browser-secret";
+  const password = "correct horse battery staple";
+  const link = await createLink(page, secret, password);
+
+  await page.goto(link);
+  await expect(page.getByLabel(/^password$/i)).toBeVisible();
+  await page.getByRole("button", { name: /tampilkan dan hapus link/i }).click();
+  await expect(page.getByText("Password wajib diisi.")).toBeVisible();
+
+  await page.getByLabel(/^password$/i).fill("wrong password");
+  await page.getByRole("button", { name: /tampilkan dan hapus link/i }).click();
+  await expect(page.getByText("Password salah atau link tidak valid.")).toBeVisible();
+
+  await page.getByLabel(/^password$/i).fill(password);
+  await page.getByRole("button", { name: /tampilkan dan hapus link/i }).click();
+  await expect(page.getByText(secret)).toBeVisible();
+
+  await page.reload();
+  await page.getByLabel(/^password$/i).fill(password);
   await page.getByRole("button", { name: /tampilkan dan hapus link/i }).click();
   await expect(page.getByRole("heading", { name: /link sudah hangus/i })).toBeVisible();
 });

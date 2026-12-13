@@ -1,8 +1,15 @@
-import { decryptSecret, parseFragmentKey, type FragmentKey, type StoredEnvelope } from "./crypto";
+import {
+  decryptSecret,
+  parseFragmentSecret,
+  unwrapPasswordProtectedKey,
+  type FragmentKey,
+  type StoredEnvelope,
+} from "./crypto";
 
 export interface RevealSecretInput {
   id: string;
   key: string;
+  password?: string;
 }
 
 export class RevealNetworkError extends Error {
@@ -33,14 +40,49 @@ export class RevealUnavailableError extends Error {
   }
 }
 
+export class RevealPasswordRequiredError extends Error {
+  constructor(message = "Password wajib diisi.") {
+    super(message);
+    this.name = "RevealPasswordRequiredError";
+  }
+}
+
+export class RevealPasswordError extends Error {
+  constructor(message = "Password salah atau link tidak valid.") {
+    super(message);
+    this.name = "RevealPasswordError";
+  }
+}
+
 function validId(id: string): boolean {
   return /^[A-Za-z0-9_-]{1,64}$/.test(id);
 }
 
-export async function revealSecret({ id, key }: RevealSecretInput): Promise<string> {
-  const fragmentKey = parseFragmentKey(key);
-  if (!validId(id) || fragmentKey === null) {
+export function fragmentRequiresPassword(fragment: string): boolean {
+  return parseFragmentSecret(fragment)?.type === "password-protected";
+}
+
+export async function revealSecret({
+  id,
+  key,
+  password,
+}: RevealSecretInput): Promise<string> {
+  const fragment = parseFragmentSecret(key);
+  if (!validId(id) || fragment === null) {
     throw new Error("Link tidak valid.");
+  }
+  let encryptionKey: FragmentKey;
+  if (fragment.type === "password-protected") {
+    if (password === undefined || password.length === 0) {
+      throw new RevealPasswordRequiredError();
+    }
+    try {
+      encryptionKey = await unwrapPasswordProtectedKey(fragment.protection, password);
+    } catch {
+      throw new RevealPasswordError();
+    }
+  } else {
+    encryptionKey = fragment.key;
   }
   let res: Response;
   try {
@@ -65,6 +107,6 @@ export async function revealSecret({ id, key }: RevealSecretInput): Promise<stri
   }
   return decryptSecret(
     { ciphertext: body.ciphertext, iv: body.iv },
-    fragmentKey as FragmentKey,
+    encryptionKey,
   );
 }

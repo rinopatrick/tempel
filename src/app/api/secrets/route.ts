@@ -9,6 +9,16 @@ import { getSharedVault, VaultUnavailableError } from "@/secret/vault";
 import { noStoreJson } from "./no-store-json";
 
 const MAX_CREATE_BODY_BYTES = 32 * 1024;
+const REJECTED_SECRET_MATERIAL_FIELDS = [
+  "key",
+  "plaintext",
+  "password",
+  "passwordHash",
+  "passwordVerifier",
+  "wrappedKey",
+  "keySalt",
+] as const;
+const ALLOWED_CREATE_FIELDS = new Set(["ciphertext", "iv", "ttlSeconds"]);
 
 async function readBoundedBody(request: Request): Promise<{ text: string } | { tooLarge: true }> {
   if (request.body === null) return { text: "" };
@@ -72,8 +82,11 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "bad-envelope" }, { status: 400 });
   }
   const record = body as Record<string, unknown>;
-  if ("key" in record || "plaintext" in record) {
+  if (REJECTED_SECRET_MATERIAL_FIELDS.some((field) => field in record)) {
     return noStoreJson({ error: "key-rejected" }, { status: 400 });
+  }
+  if (Object.keys(record).some((field) => !ALLOWED_CREATE_FIELDS.has(field))) {
+    return noStoreJson({ error: "bad-envelope" }, { status: 400 });
   }
   const { ciphertext, iv, ttlSeconds } = record;
   const ciphertextBytes = decodeCanonicalBase64Url(ciphertext)?.length ?? null;

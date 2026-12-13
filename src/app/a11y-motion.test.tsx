@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bytesToBase64Url } from "@/secret/base64";
 import { tokens } from "./tokens";
 
 vi.mock("@/secret/composer", () => ({
@@ -25,6 +26,9 @@ import { RevealView } from "./s/reveal-view";
 const createShareLinkMock = vi.mocked(createShareLink);
 const revealMock = vi.mocked(revealSecret);
 const KEY = "A".repeat(43);
+const protectedFragmentBytes = new Uint8Array(77);
+protectedFragmentBytes[0] = 1;
+const PROTECTED_KEY = bytesToBase64Url(protectedFragmentBytes);
 
 function luminance(hex: string): number {
   const [r, g, b] = [0, 2, 4].map((i) => {
@@ -66,6 +70,8 @@ describe("a11y plus motion audit (#49)", () => {
     (secret as HTMLElement).focus();
     expect(document.activeElement?.tagName).toBe("TEXTAREA");
     await user.tab();
+    expect(document.activeElement?.id).toBe("tempel-secret-password");
+    await user.tab();
     expect(document.activeElement?.tagName).toBe("SELECT");
     await user.tab();
     expect(document.activeElement?.tagName).toBe("BUTTON");
@@ -92,6 +98,7 @@ describe("a11y plus motion audit (#49)", () => {
     render(<Composer />);
     const composerControls = [
       screen.getByPlaceholderText(/tempel password atau api key/i),
+      document.getElementById("tempel-secret-password") as HTMLElement,
       document.getElementById("tempel-ttl") as HTMLElement,
       screen.getByRole("button", { name: /buat link/i }),
     ];
@@ -104,6 +111,10 @@ describe("a11y plus motion audit (#49)", () => {
       screen.getByRole("button", { name: /tampilkan dan hapus link/i })
         .className,
     ).toMatch(/focus-visible:/);
+    cleanup();
+    window.location.hash = `#${PROTECTED_KEY}`;
+    render(<RevealView id="abc_123" />);
+    expect(screen.getByLabelText(/^password$/i).className).toMatch(/focus-visible:/);
   });
 
   it("announces composer failures via role=alert in ink on paper", async () => {
